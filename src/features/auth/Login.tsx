@@ -12,7 +12,7 @@ export function Login() {
     setEstado('enviando')
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: `${window.location.origin}/` },
     })
     if (error) {
       setErro(error.message)
