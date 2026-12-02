@@ -80,7 +80,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const queryCrua = String(req.url ?? '').split('?').slice(1).join('?')
     const url = extrairUrl(req.query.url) ?? extrairUrl(decodificar(queryCrua))
     // `recebido` ajuda a ver no celular o que o Atalho mandou (a rota já exige o token)
-    if (!url) return res.status(400).json({ erro: 'url inválida', recebido: req.query.url ?? null })
+    if (!url) return res.status(400).json({ erro: 'url inválida', recebido: req.query.url ?? null, bruto: req.url ?? null })
     const { titulo } = await previa(url)
     return res.status(200).json({ url, titulo, plataforma: plataformaDe(url) })
   }
