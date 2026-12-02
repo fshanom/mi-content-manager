@@ -1,0 +1,92 @@
+# MI Content Manager: memória do projeto
+
+App web da banda **Memórias Idôneas** (Gabriel Shanom, Filipe Shanom e Marcus Filipe Andrade) para gerenciar a agenda, as demandas e o conteúdo das redes. Os três editam tudo. Produção: https://mi-content-manager.vercel.app
+
+> ⚠️ **O repositório é público.** Não registre aqui, nem em commits, e-mails dos integrantes, o ref do projeto Supabase, chaves, tokens ou dados pessoais.
+
+Para manutenção e novas features, use a skill **`mi-dev`** (`.claude/skills/mi-dev/SKILL.md`).
+
+## Idioma e tom
+- Tudo em **português (pt-BR)**: código, nomes de variáveis, commits, UI e docs.
+- Os textos de interface seguem a voz da banda: frases curtas, "a gente", "pra", nada de jargão corporativo. Exemplo de estado vazio: "Nenhuma ideia ainda. Cola um link aí."
+- Commits: `tipo(escopo): descrição` (feat, fix, ci, chore…), terminando com a linha `Co-Authored-By` do Claude.
+
+## Stack
+- **Front:** Vite 8, React 19, TypeScript 7 (`tsc -b`), Tailwind v4 (`@tailwindcss/vite`, tokens em `src/index.css`), TanStack Query, React Router 7, dnd-kit, date-fns (pt-BR), lucide-react, vite-plugin-pwa.
+- **Calendário:** **FullCalendar v7**. Os plugins vêm de subcaminhos (`@fullcalendar/react/daygrid` etc.); não instale os pacotes `@fullcalendar/*` da v6. Cores de evento: `color` e `contrastColor`.
+- **Backend:** Supabase (Postgres, Auth, RLS, Realtime). O cliente é **sem tipos gerados**: as interfaces ficam à mão em `src/lib/tipos.ts`.
+- **Hospedagem:** Vercel (SPA + funções em `api/`). Em `npm run dev`, o plugin `apiLocal` do `vite.config.ts` serve as `api/*.ts`.
+- **Gerenciador:** **npm** (o pnpm/corepack desta máquina está quebrado). Node 22. Docker via **OrbStack** (`open -a OrbStack`).
+
+## Mapa do código
+```
+supabase/migrations/        schema, RLS, triggers (numeradas 2026120200000N_*.sql)
+supabase/seed.sql           dados de exemplo locais (e-mails fictícios @exemplo.com)
+api/agenda.ics.ts           feed .ics (token secreto da tabela config, service key)
+api/preview.ts              prévia oEmbed (TikTok/YouTube; Instagram não tem)
+src/lib/                    supabase.ts, auth.tsx (sessão, recuperação, erroAuth), dados.ts (hooks
+                            TanStack + realtime), tipos.ts, constantes.ts (rótulos, enums), datas.ts
+src/components/             Layout (sidebar/tab bar/+), Kanban genérico, TituloMisturado, ui/ (Botao,
+                            Campo, GrupoCampo, Modal, Chip, Avatar, Selecao, Alternador, Vazio)
+src/features/               inicio, agenda (+EncontroPage com roteiro de gravação), demandas,
+                            conteudo (Captura rápida, Referencias, detalhe), auth (Login), config (Ajustes)
+scripts/testar-banco.mjs    testes de RLS/triggers contra o Supabase local
+scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.production.local)
+.github/workflows/deploy.yml CI/CD
+```
+
+## Modelo de dados e regras
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias` e `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`).
+- **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
+- **Login:** e-mail + senha (mínimo 8 caracteres).
+  - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
+  - O vínculo login ↔ integrante é automático nos dois sentidos (`ligar_membro` e `ligar_usuario_existente`).
+  - O e-mail só serve para recuperar a senha (evento `PASSWORD_RECOVERY` → tela `RedefinirSenha`).
+- **Conteúdo:**
+  - `formato` é **o que a peça é**: `video_curto`, `video_longo`, `carrossel`, `foto`, `story` ou `outro` (enum `formato_peca`), com escolha única.
+  - `redes` é **onde ela sai**: `instagram`, `tiktok`, `youtube` (array), com pelo menos uma marcada.
+  - Não misturar os dois: Reels/TikTok são redes, não formatos.
+- **Status do conteúdo:** ideia → aprovada → agendada → gravada → em_edicao → publicada (ou descartada).
+  - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
+  - A ordem no roteiro fica em `ordem_gravacao`.
+- **Kanban:** a ordem é `ordem` (double), e um card solto entre dois vizinhos recebe o ponto médio entre eles.
+- **Datas:** `inicio`/`fim` são `timestamptz`. Prazos e publicações são `date`, então use `dataLocal()` para não pular de dia por causa do fuso.
+
+## Identidade visual (manual do Nathan)
+- **Fonte da verdade:** `~/memorias-idoneas-identidade/GUIA-DE-IDENTIDADE.md` (skill `memorias-idoneas-designer`).
+- **Paleta tradicional:** `funeral` #111314 (fundo), `diagnostico` #E8E3D1 (texto), cinzas #6F6C64 e #A9A69D. Os azuis `omissao`/`anedonia` só em usos pontuais (gravação, foco).
+- **Fontes:**
+  - ITC Avant Garde nos textos (Medium; Demi para rótulos em caixa alta com tracking, classe `.rotulo`);
+  - títulos de seção com `TituloMisturado` (Overused Grotesk Black + 3 a 6 letras em Kodus Pixel, Grenze Gotisch, Newsreader Italic, Rosarivo ou Germania One, nunca a mesma fonte em letras vizinhas).
+- **Componentes:** cards arredondados (`.card`; `.card-invertido` creme para destaque). O destaque vem da troca de fonte, não de cor.
+- ⚠️ **Licença:** a ITC Avant Garde é comercial e está servida em `public/fonts`. Fica como ressalva documentada no README.
+
+## Infra, deploy e armadilhas já resolvidas
+- **Pipeline:** push na `main` → `checar` (typecheck + build) → `supabase db push` → deploy na Vercel. PR só roda a checagem.
+- **Segredos do GitHub:** ficam no **environment `PRD`**, então todo job que precisa deles declara `environment: PRD`.
+- **Supabase CLI** (versão fixa 3.5.0, mesma do devDependency):
+  - o alvo padrão é o banco **local**, então é obrigatório `--remote="$SUPABASE_PROJECT_ID"`;
+  - o login é **pelo token**, sem `--password`, porque a conexão direta é só IPv6 e os runners do GitHub não têm IPv6;
+  - `db push` precisa de `--yes`.
+- **Extensões no Supabase cloud** ficam no schema `extensions`: use `extensions.gen_random_bytes(...)`.
+- **Vercel:**
+  - o deploy é feito pela CLI no Actions; a integração Git da Vercel fica desligada (`vercel.json` → `git.deploymentEnabled: false`);
+  - as variáveis do app ficam no painel da Vercel (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable), `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` (secret, nunca com prefixo `VITE_`).
+- **Auth no Supabase cloud:** "Confirm email" desligado. Site URL e Redirect URLs (`…/**`) apontam para a URL da Vercel. O SMTP padrão manda só uns 2 e-mails por hora; um SMTP próprio (Resend) é a melhoria pendente.
+- **Ordem do deploy:** as migrations rodam **antes** do front, então o front antigo fica no ar por cerca de 1 minuto. Prefira migrations compatíveis com a versão anterior; se não der, avise.
+- **API do GitHub sem token:** o limite é 60 consultas por hora. Não faça polling apertado do Actions. Para saber se publicou, confira se um texto novo aparece no bundle de produção (curl na home → `assets/index-*.js` → grep).
+
+## Comandos
+```bash
+npm run db:start | db:stop | db:reset   # Supabase local (OrbStack); reset reaplica migrations + seed
+npm run dev                             # http://127.0.0.1:5173 (Mailpit: :54324, Studio: :54323)
+npm run typecheck && npm run build
+npm run test:db                         # 18 checagens de RLS/triggers (precisa do db local)
+```
+- Depois de criar ou alterar migrations: `npm run db:reset` (o `db:start` sozinho **não** reaplica).
+- **Testes de UI:** Playwright (`playwright-core` + Chrome do sistema, `channel: 'chrome'`) em scripts temporários fora do repo. Para logar como usuário do seed, defina a senha pelo admin (`auth.admin.updateUserById`).
+
+## Pendências e ideias
+- SMTP próprio para a recuperação de senha.
+- Decidir a licença da ITC Avant Garde (licenciar como webfont ou trocar por uma fonte livre).
+- `npm audit`, code-splitting além da Agenda (o bundle principal tem cerca de 660 kB).
