@@ -5,6 +5,7 @@ import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Avatar, Botao, Campo } from '../../components/ui'
 import { useEuMembro, useIcsToken } from '../../lib/dados'
 import { supabase } from '../../lib/supabase'
+import { FormNovaSenha } from '../auth/Login'
 import { useQueryClient } from '@tanstack/react-query'
 
 const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
@@ -54,6 +55,11 @@ export function AjustesPage() {
               ))}
             </div>
           </Campo>
+        </section>
+
+        <section className="card flex flex-col gap-3 p-5">
+          <h2 className="rotulo">Senha</h2>
+          <FormNovaSenha textoBotao="Trocar senha" />
         </section>
 
         <section className="card flex flex-col gap-3 p-5">

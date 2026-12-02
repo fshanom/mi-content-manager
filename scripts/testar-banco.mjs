@@ -8,16 +8,28 @@ const anon = () => createClient(URL, process.env.VITE_SUPABASE_ANON_KEY, { auth:
 let falhas = 0
 const ok = (cond, msg) => { console.log(`${cond ? '✓' : '✗'} ${msg}`); if (!cond) falhas++ }
 
+const SENHA = 'senha-teste-123'
+
+/** Cadastro pelo app (signUp); se já existe, só entra. */
 async function usuario(email) {
-  await admin.auth.admin.createUser({ email, password: 'senha-teste-123', email_confirm: true }).catch(() => {})
   const c = anon()
-  const { error } = await c.auth.signInWithPassword({ email, password: 'senha-teste-123' })
+  const cad = await c.auth.signUp({ email, password: SENHA })
+  if (cad.error && !/already registered/i.test(cad.error.message)) throw cad.error
+  const { error } = await c.auth.signInWithPassword({ email, password: SENHA })
   if (error) throw error
   return c
 }
 
 const filipe = await usuario('filipe@exemplo.com')
+
+// 0. Cadastro só para a banda
+const { error: erroCadastro } = await anon().auth.signUp({ email: 'invasor@exemplo.com', password: SENHA })
+ok(!!erroCadastro, `cadastro com e-mail de fora é recusado (${erroCadastro?.message})`)
+
+// Login sem vínculo com a banda: cadastra como integrante temporário e depois remove da lista
+await admin.from('membros').insert({ nome: 'Temporário', email: 'estranho@exemplo.com' })
 const estranho = await usuario('estranho@exemplo.com')
+await admin.from('membros').delete().eq('email', 'estranho@exemplo.com')
 
 // 1. Membro lê; estranho não lê nada
 const { data: m1 } = await filipe.from('membros').select('*')

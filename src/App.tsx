@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { EncontroPage } from './features/agenda/EncontroPage'
-import { ForaDaBanda, Login } from './features/auth/Login'
+import { ForaDaBanda, Login, RedefinirSenha } from './features/auth/Login'
 import { AjustesPage } from './features/config/AjustesPage'
 import { CapturaPage } from './features/conteudo/CapturaRapida'
 import { ConteudoPage } from './features/conteudo/ConteudoPage'
@@ -19,8 +19,10 @@ const AgendaPage = lazy(() => import('./features/agenda/AgendaPage').then((m) =>
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true } } })
 
 function Portao() {
-  const { sessao, carregando } = useAuth()
+  const { sessao, carregando, recuperando } = useAuth()
   if (carregando) return <Carregando />
+  // Link de "esqueci a senha": pede a senha nova antes de qualquer outra tela
+  if (recuperando && sessao) return <RedefinirSenha />
   if (!sessao) return <Login />
   return <SoMembros />
 }

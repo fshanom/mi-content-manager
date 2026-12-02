@@ -25,7 +25,7 @@ cp .env.example .env.local  # cole as chaves que o db:start mostra (ANON_KEY e S
 npm run dev               # http://127.0.0.1:5173
 ```
 
-- **Login local:** digite `filipe@exemplo.com` (ou gabriel@/marcus@) e abra o e-mail no Mailpit, em http://127.0.0.1:54324.
+- **Login local:** em *Criar conta*, use `filipe@exemplo.com` (ou gabriel@/marcus@) com uma senha de pelo menos 8 caracteres. Os e-mails de recuperação de senha chegam no Mailpit, em http://127.0.0.1:54324.
 - **Testes das regras do banco:** `npm run test:db`.
 - **Painel do banco (Studio):** http://127.0.0.1:54323.
 
@@ -35,19 +35,22 @@ npm run dev               # http://127.0.0.1:5173
    npx supabase link --project-ref <ref>
    npx supabase db push
    ```
-2. **Integrantes:** no SQL Editor do Supabase, cadastre os três **com os e-mails reais**:
+2. **Integrantes:** antes de qualquer um criar conta, cadastre os três no SQL Editor do Supabase, **com os e-mails reais**:
    ```sql
    insert into membros (nome, apelido, email, cor) values
      ('Filipe Shanom', 'Filipe', '<email>', '#E8E3D1'),
      ('Gabriel Shanom', 'Gabriel', '<email>', '#A9A69D'),
      ('Marcus Filipe Andrade', 'Marcus', '<email>', '#5D7093');
    ```
-   O login fica ligado ao integrante pelo e-mail, de forma automática. Quem não está em `membros` entra, mas não vê nada.
-   - Em *Authentication → Sign In / Providers*, você pode desligar "Allow new users to sign up" e convidar os três em *Users → Invite*.
+   - O acesso é por **e-mail + senha**. Cada um cria a conta na tela *Criar conta*, e o banco recusa e-mails que não estão em `membros`.
+   - Em *Authentication → Sign In / Providers → Email*, desligue **Confirm email**. Sem isso, cada cadastro manda um e-mail, e o SMTP gratuito só envia uns 2 por hora.
+   - O e-mail serve só para **recuperar a senha** (*Esqueci a senha*). Para não esbarrar no limite de envios, dá para configurar um SMTP próprio (ex.: Resend) em *Authentication → Emails → SMTP Settings*.
+   - **Risco aceito:** sem confirmação de e-mail, quem souber o e-mail de um integrante poderia criar a conta antes dele. Depois que os três criarem conta, isso não é mais possível.
+   - **Acesso sem e-mail (admin):** `node --env-file=.env.production.local scripts/link-acesso.mjs <email>` gera um link de entrada direto, usando a service key.
 3. **Vercel:** importe o repositório (o framework é detectado como Vite) e configure as variáveis de ambiente:
    - `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, para o front;
    - `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, só para as funções `api/`.
-4. **URLs de login:** no Supabase, em *Authentication → URL Configuration*, coloque a URL da Vercel em *Site URL* e em *Redirect URLs*.
+4. **URLs de retorno:** no Supabase, em *Authentication → URL Configuration*, coloque `https://mi-content-manager.vercel.app` em *Site URL* e `https://mi-content-manager.vercel.app/**` em *Redirect URLs*. A recuperação de senha depende disso.
 
 ## Estrutura
 ```
