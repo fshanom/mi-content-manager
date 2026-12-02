@@ -9,6 +9,7 @@ import { Alternador, Avatar, Botao, Chip, Selecao, Vazio } from '../../component
 import { FORMATOS, REDES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
 import { useConteudos, useEncontros, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
+import { proximaData } from '../../lib/publicacoes'
 import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo } from '../../lib/tipos'
 import { CapturaRapida } from './CapturaRapida'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
@@ -112,7 +113,7 @@ export function CardConteudo({ c, membro, encontro, aoAbrir }: { c: Conteudo; me
             <Clapperboard size={10} /> {fmt(encontro.inicio, 'dd/MM')}
           </Chip>
         )}
-        {c.data_publicacao && <Chip>↗ {fmt(dataLocal(c.data_publicacao), 'dd/MM')}</Chip>}
+        {proximaData(c) && <Chip>↗ {fmt(dataLocal(proximaData(c)!), 'dd/MM')}</Chip>}
         <span className="ml-auto">
           <Avatar membro={membro} />
         </span>
@@ -165,7 +166,7 @@ function ListaConteudos({
                   <span className="flex gap-1.5 text-cinza-claro">{c.redes.map((r) => <IconePlataforma key={r} p={r} />)}</span>
                 </td>
                 <td className="px-3 py-3 text-cinza-claro">{e ? fmt(e.inicio, 'dd/MM') : '—'}</td>
-                <td className="px-3 py-3 text-cinza-claro">{c.data_publicacao ? fmt(dataLocal(c.data_publicacao), 'dd/MM') : '—'}</td>
+                <td className="px-3 py-3 text-cinza-claro">{proximaData(c) ? fmt(dataLocal(proximaData(c)!), 'dd/MM') : '—'}</td>
                 <td className="px-3 py-3"><Avatar membro={m} /></td>
               </tr>
             )

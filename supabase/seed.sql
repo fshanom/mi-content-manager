@@ -33,6 +33,12 @@ insert into conteudos (titulo, descricao, formato, redes, status) values
   ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'video_curto', '{tiktok,instagram}', 'ideia'),
   ('Perguntas demais', 'Cada um responde uma pergunta difícil em uma frase.', 'video_curto', '{instagram}', 'ideia');
 
+-- Publicações (criadas pelo trigger, uma por rede): algumas datas de exemplo
+update publicacoes p set data_planejada = current_date + 3
+from conteudos c where c.id = p.conteudo_id and c.titulo like 'Como nasceu%' and p.rede = 'instagram';
+update publicacoes p set data_planejada = current_date + 5
+from conteudos c where c.id = p.conteudo_id and c.titulo like 'Como nasceu%' and p.rede = 'tiktok';
+
 insert into referencias (conteudo_id, url, plataforma, nota)
 select id, 'https://www.instagram.com/reel/exemplo/', 'instagram', 'Gostei do enquadramento fechado.'
 from conteudos where titulo = 'Bateria em 15 segundos';

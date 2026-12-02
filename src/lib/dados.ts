@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, Referencia } from './tipos'
+import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia } from './tipos'
 
 async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await p
@@ -21,6 +21,8 @@ export function useRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'demanda_notas' }, () => qc.invalidateQueries({ queryKey: ['notas'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conteudos' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'referencias' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'publicacoes' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_conteudo' }, () => qc.invalidateQueries({ queryKey: ['metas'] }))
       .subscribe()
     return () => {
       supabase.removeChannel(canal)
@@ -180,7 +182,7 @@ export function useConteudos() {
     queryKey: ['conteudos'],
     queryFn: () =>
       ok<Conteudo[]>(
-        supabase.from('conteudos').select('*, referencias(*)').order('ordem').order('created_at', { referencedTable: 'referencias' }),
+        supabase.from('conteudos').select('*, referencias(*), publicacoes(*)').order('ordem').order('created_at', { referencedTable: 'referencias' }),
       ),
   })
 }
@@ -189,7 +191,7 @@ export function useSalvarConteudo() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (c: Partial<Conteudo>) => {
-      const { id, referencias: _r, ...dados } = c
+      const { id, referencias: _r, publicacoes: _p, ...dados } = c
       const q = id
         ? supabase.from('conteudos').update(dados).eq('id', id).select().single()
         : supabase.from('conteudos').insert(dados).select().single()
@@ -250,6 +252,35 @@ export function useExcluirReferencia() {
   return useMutation({
     mutationFn: (id: string) => ok(supabase.from('referencias').delete().eq('id', id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+  })
+}
+
+/* ---------------- Publicações (uma por rede) ---------------- */
+export function useSalvarPublicacao() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, ...dados }: Partial<Publicacao> & { id: string }) =>
+      ok<Publicacao>(supabase.from('publicacoes').update(dados).eq('id', id).select().single()),
+    // responde na hora (calendário e check)
+    onMutate: async (p) => {
+      await qc.cancelQueries({ queryKey: ['conteudos'] })
+      const antes = qc.getQueryData<Conteudo[]>(['conteudos'])
+      qc.setQueryData<Conteudo[]>(['conteudos'], (lista) =>
+        lista?.map((c) => (c.publicacoes?.some((x) => x.id === p.id) ? { ...c, publicacoes: c.publicacoes.map((x) => (x.id === p.id ? { ...x, ...p } : x)) } : c)),
+      )
+      return { antes }
+    },
+    onError: (_e, _p, ctx) => ctx?.antes && qc.setQueryData(['conteudos'], ctx.antes),
+    // o status do conteúdo pode mudar por trigger
+    onSettled: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+  })
+}
+
+export function useMetas() {
+  return useQuery({
+    queryKey: ['metas'],
+    queryFn: () => ok<MetaConteudo[]>(supabase.from('metas_conteudo').select('rede, por_semana')),
+    staleTime: 5 * 60_000,
   })
 }
 

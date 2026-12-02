@@ -138,6 +138,68 @@ const { data: orfas } = await admin.from('demanda_notas').select('id').eq('deman
 ok(!orfas?.length, 'excluir a demanda apaga a ata')
 await filipe.from('encontros').delete().eq('id', ensaio.id)
 
+// 8. Publicação por rede
+const pubs = async (id) => (await filipe.from('publicacoes').select('*').eq('conteudo_id', id).order('rede')).data ?? []
+const { data: peca } = await filipe.from('conteudos').insert({ titulo: 'Teste publicação', redes: ['instagram', 'tiktok'] }).select().single()
+let ps = await pubs(peca.id)
+ok(ps.length === 2 && ps.every((p) => p.status === 'planejada'), `conteúdo novo cria uma publicação por rede (${ps.map((p) => p.rede)})`)
+await filipe.from('conteudos').update({ redes: ['instagram', 'tiktok', 'youtube'] }).eq('id', peca.id)
+ps = await pubs(peca.id)
+ok(ps.length === 3, 'marcar rede nova cria a publicação')
+const ig = ps.find((p) => p.rede === 'instagram')
+const { data: igPub } = await filipe.from('publicacoes').update({ status: 'publicada', link: 'https://www.instagram.com/reel/x/' }).eq('id', ig.id).select().single()
+ok(!!igPub?.publicada_em, `publicar grava a data (${igPub?.publicada_em})`)
+await filipe.from('conteudos').update({ redes: ['tiktok'] }).eq('id', peca.id)
+ps = await pubs(peca.id)
+ok(ps.length === 2 && ps.some((p) => p.rede === 'instagram' && p.status === 'publicada') && !ps.some((p) => p.rede === 'youtube'), 'desmarcar rede apaga a planejada, mas não a que já saiu')
+await filipe.from('publicacoes').update({ status: 'publicada' }).eq('conteudo_id', peca.id).eq('rede', 'tiktok')
+let { data: pc } = await filipe.from('conteudos').select('status').eq('id', peca.id).single()
+ok(pc?.status === 'publicada', `todas as redes no ar = conteúdo "publicada" (${pc?.status})`)
+await filipe.from('publicacoes').update({ status: 'planejada' }).eq('conteudo_id', peca.id).eq('rede', 'tiktok')
+;({ data: pc } = await filipe.from('conteudos').select('status').eq('id', peca.id).single())
+ok(pc?.status === 'gravada', `uma rede volta pra planejada = conteúdo volta pra "gravada" (${pc?.status})`)
+const tkPub = (await pubs(peca.id)).find((p) => p.rede === 'tiktok')
+ok(tkPub.publicada_em === null, 'voltar pra planejada limpa a data de publicação')
+
+const { data: peca2 } = await filipe.from('conteudos').insert({ titulo: 'Teste pulada', redes: ['instagram', 'youtube'] }).select().single()
+await filipe.from('publicacoes').update({ status: 'pulada' }).eq('conteudo_id', peca2.id).eq('rede', 'youtube')
+await filipe.from('publicacoes').update({ status: 'publicada' }).eq('conteudo_id', peca2.id).eq('rede', 'instagram')
+;({ data: pc } = await filipe.from('conteudos').select('status').eq('id', peca2.id).single())
+ok(pc?.status === 'publicada', 'uma no ar + uma pulada = conteúdo "publicada"')
+
+const { data: peca3 } = await filipe.from('conteudos').insert({ titulo: 'Teste pipeline', redes: ['instagram', 'tiktok'], status: 'em_edicao' }).select().single()
+await filipe.from('conteudos').update({ status: 'publicada' }).eq('id', peca3.id)
+ps = await pubs(peca3.id)
+ok(ps.length === 2 && ps.every((p) => p.status === 'publicada' && p.publicada_em), 'arrastar pra "Publicada" no pipeline publica todas as redes')
+
+// Duas redes mudando ao mesmo tempo (dois toques rápidos / dois integrantes): o conteúdo ainda tem que virar "publicada"
+let corridasOk = 0
+for (let i = 0; i < 8; i++) {
+  const { data: pc4 } = await filipe.from('conteudos').insert({ titulo: `Teste corrida ${i}`, redes: ['instagram', 'tiktok'] }).select().single()
+  await Promise.all([
+    filipe.from('publicacoes').update({ status: 'publicada' }).eq('conteudo_id', pc4.id).eq('rede', 'instagram'),
+    gabrielCli.from('publicacoes').update({ status: 'pulada' }).eq('conteudo_id', pc4.id).eq('rede', 'tiktok'),
+  ])
+  const { data: st } = await filipe.from('conteudos').select('status').eq('id', pc4.id).single()
+  if (st?.status === 'publicada') corridasOk++
+  await filipe.from('conteudos').delete().eq('id', pc4.id)
+}
+ok(corridasOk === 8, `mudanças simultâneas em redes diferentes ainda publicam o conteúdo (${corridasOk}/8)`)
+
+const { data: pubEstranho } = await estranho.from('publicacoes').select('*')
+ok(!pubEstranho?.length, 'quem não é da banda não vê publicações')
+const { data: metas } = await filipe.from('metas_conteudo').select('*').order('rede')
+ok(metas?.length === 3 && metas.every((m) => m.por_semana === 1), 'metas começam em 1 por semana em cada rede')
+const { data: metaEstranho } = await estranho.from('metas_conteudo').update({ por_semana: 9 }).eq('rede', 'tiktok').select()
+ok(!metaEstranho?.length, 'quem não é da banda não mexe nas metas')
+const { data: metaNova } = await filipe.from('metas_conteudo').update({ por_semana: 2 }).eq('rede', 'tiktok').select().single()
+ok(metaNova?.por_semana === 2, 'membro ajusta a meta')
+await filipe.from('metas_conteudo').update({ por_semana: 1 }).eq('rede', 'tiktok')
+
+await filipe.from('conteudos').delete().in('id', [peca.id, peca2.id, peca3.id])
+const { data: pubsOrfas } = await admin.from('publicacoes').select('id').in('conteudo_id', [peca.id, peca2.id, peca3.id])
+ok(!pubsOrfas?.length, 'excluir o conteúdo apaga as publicações')
+
 await admin.auth.admin.listUsers().then(({ data }) => Promise.all(data.users.filter((u) => u.email === 'estranho@exemplo.com').map((u) => admin.auth.admin.deleteUser(u.id))))
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.')
 process.exit(falhas ? 1 : 0)

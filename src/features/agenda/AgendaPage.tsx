@@ -14,8 +14,9 @@ import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Botao } from '../../components/ui'
-import { TIPOS_ENCONTRO } from '../../lib/constantes'
+import { SIGLA_REDE, TIPOS_ENCONTRO } from '../../lib/constantes'
 import { useConteudos, useDemandas, useEncontros } from '../../lib/dados'
+import { diaDaPublicacao, publicacoesAtivas } from '../../lib/publicacoes'
 import type { Encontro, TipoEncontro } from '../../lib/tipos'
 import { EncontroForm } from './EncontroForm'
 
@@ -42,9 +43,23 @@ export function AgendaPage() {
       for (const d of demandas)
         if (d.prazo && d.status !== 'feita')
           lista.push({ id: `d-${d.id}`, title: `◦ ${d.titulo}`, start: d.prazo, allDay: true, color: 'transparent', contrastColor: '#a9a69d', display: 'list-item', extendedProps: { tipo: 'demanda' } })
+      // uma entrada por rede: planejada (contorno) ou já no ar (cheia)
       for (const c of conteudos)
-        if (c.data_publicacao && c.status !== 'descartada')
-          lista.push({ id: `c-${c.id}`, title: `↗ ${c.titulo}`, start: c.data_publicacao, allDay: true, color: '#6f6c64', contrastColor: '#e8e3d1', extendedProps: { tipo: 'conteudo', conteudoId: c.id } })
+        for (const p of publicacoesAtivas(c)) {
+          const dia = diaDaPublicacao(p)
+          if (!dia) continue
+          const noAr = p.status === 'publicada'
+          lista.push({
+            id: `p-${p.id}`,
+            title: `${noAr ? '✓' : '↗'} ${SIGLA_REDE[p.rede]} · ${c.titulo}`,
+            start: dia,
+            allDay: true,
+            color: noAr ? '#6f6c64' : 'transparent',
+            contrastColor: noAr ? '#e8e3d1' : '#a9a69d',
+            borderColor: '#6f6c64',
+            extendedProps: { tipo: 'conteudo', conteudoId: c.id },
+          })
+        }
     }
     return lista
   }, [encontros, demandas, conteudos, mostrarExtras])

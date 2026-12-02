@@ -1,13 +1,14 @@
 import clsx from 'clsx'
-import { ArrowLeft, Check, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Botao, Campo, GrupoCampo, Selecao, Vazio } from '../../components/ui'
-import { FORMATOS, REDES, STATUS_CONTEUDO } from '../../lib/constantes'
+import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
+import { FORMATOS, STATUS_CONTEUDO } from '../../lib/constantes'
 import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
-import type { Conteudo, Rede } from '../../lib/tipos'
-import { EditorReferencias, IconePlataforma } from './Referencias'
+import type { Conteudo } from '../../lib/tipos'
+import { PublicacoesConteudo } from './Publicacoes'
+import { EditorReferencias } from './Referencias'
 
 export function ConteudoDetalhePage() {
   const { id } = useParams()
@@ -41,8 +42,6 @@ export function ConteudoDetalhePage() {
     setSalvo(false)
     setErroSalvar('')
   }
-  // pelo menos uma rede fica marcada
-  const alternarRede = (r: Rede) => set('redes', c.redes.includes(r) ? (c.redes.length > 1 ? c.redes.filter((x) => x !== r) : c.redes) : [...c.redes, r])
 
   const gravacoes = encontros.filter((e) => e.tipo === 'gravacao' && (new Date(e.inicio) >= new Date(Date.now() - 86400000) || e.id === c.encontro_id))
 
@@ -51,7 +50,7 @@ export function ConteudoDetalhePage() {
     try {
       const salvoNoBanco = await salvar.mutateAsync({ id: c.id, ...editaveis(c) })
       // O banco pode ajustar campos (título aparado, status via trigger): o rascunho passa a ser o que foi salvo.
-      setC({ ...salvoNoBanco, referencias: original.referencias })
+      setC({ ...salvoNoBanco, referencias: original.referencias, publicacoes: original.publicacoes })
       setSalvo(true)
     } catch (e) {
       setErroSalvar(e instanceof Error ? e.message : String(e))
@@ -112,23 +111,6 @@ export function ConteudoDetalhePage() {
             <Campo rotulo="Formato (o que é)">
               <Selecao valor={c.formato} aoMudar={(v) => v && set('formato', v)} opcoes={FORMATOS} />
             </Campo>
-            <GrupoCampo rotulo="Onde vai sair">
-              <div className="flex gap-2">
-                {REDES.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => alternarRede(r.id)}
-                    className={clsx(
-                      'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em]',
-                      c.redes.includes(r.id) ? 'border-diagnostico text-diagnostico' : 'border-white/10 text-cinza-escuro',
-                    )}
-                  >
-                    <IconePlataforma p={r.id} size={12} /> {r.rotulo}
-                  </button>
-                ))}
-              </div>
-            </GrupoCampo>
             <Campo rotulo="Quem puxa">
               <Selecao valor={c.responsavel_id ?? ''} aoMudar={(v) => set('responsavel_id', v || null)} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Ninguém ainda" />
             </Campo>
@@ -145,20 +127,12 @@ export function ConteudoDetalhePage() {
                 Ver roteiro do dia →
               </Link>
             )}
-            <Campo rotulo="Publicar em">
-              <input type="date" value={c.data_publicacao ?? ''} onChange={(e) => set('data_publicacao', e.target.value || null)} className="campo" />
-            </Campo>
-            <Campo rotulo="Link publicado">
-              <div className="flex gap-2">
-                <input type="url" value={c.link_publicado ?? ''} onChange={(e) => set('link_publicado', e.target.value || null)} className="campo" placeholder="https://" />
-                {c.link_publicado && (
-                  <a href={c.link_publicado} target="_blank" rel="noreferrer" className="flex items-center text-cinza-claro hover:text-diagnostico" aria-label="Abrir">
-                    <ExternalLink size={16} />
-                  </a>
-                )}
-              </div>
-            </Campo>
           </div>
+
+          <section className="card flex flex-col gap-3 p-4">
+            <h2 className="rotulo">Onde e quando sai</h2>
+            <PublicacoesConteudo conteudo={original} />
+          </section>
 
           <div className="flex items-center gap-2">
             <Botao
@@ -201,11 +175,8 @@ function editaveis(c: Conteudo) {
     titulo: c.titulo.trim() || 'Ideia sem título',
     descricao: c.descricao || null,
     formato: c.formato,
-    redes: [...c.redes].sort(),
     status: c.status,
     responsavel_id: c.responsavel_id || null,
     encontro_id: c.encontro_id || null,
-    data_publicacao: c.data_publicacao || null,
-    link_publicado: c.link_publicado || null,
   }
 }

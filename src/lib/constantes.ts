@@ -1,4 +1,4 @@
-import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusDemanda, TipoEncontro } from './tipos'
+import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusPublicacao, StatusDemanda, TipoEncontro } from './tipos'
 
 export const TIPOS_ENCONTRO: Record<TipoEncontro, { rotulo: string; cor: string; texto: string }> = {
   ensaio: { rotulo: 'Ensaio', cor: '#e8e3d1', texto: '#111314' },
@@ -24,7 +24,7 @@ export const PRIORIDADES: { id: Prioridade; rotulo: string }[] = [
 export const STATUS_CONTEUDO: { id: StatusConteudo; rotulo: string }[] = [
   { id: 'ideia', rotulo: 'Ideia' },
   { id: 'aprovada', rotulo: 'Aprovada' },
-  { id: 'agendada', rotulo: 'Agendada' },
+  { id: 'agendada', rotulo: 'No roteiro' },
   { id: 'gravada', rotulo: 'Gravada' },
   { id: 'em_edicao', rotulo: 'Em edição' },
   { id: 'publicada', rotulo: 'Publicada' },
@@ -45,6 +45,15 @@ export const REDES: { id: Rede; rotulo: string }[] = [
   { id: 'tiktok', rotulo: 'TikTok' },
   { id: 'youtube', rotulo: 'YouTube' },
 ]
+
+export const STATUS_PUBLICACAO: { id: StatusPublicacao; rotulo: string }[] = [
+  { id: 'planejada', rotulo: 'Planejada' },
+  { id: 'publicada', rotulo: 'Saiu' },
+  { id: 'pulada', rotulo: 'Pulada' },
+]
+
+/** Siglas curtas das redes (calendário e chips). */
+export const SIGLA_REDE: Record<Rede, string> = { instagram: 'IG', tiktok: 'TT', youtube: 'YT' }
 
 export const rotuloDe = <T extends string>(lista: { id: T; rotulo: string }[], id: T) =>
   lista.find((x) => x.id === id)?.rotulo ?? id

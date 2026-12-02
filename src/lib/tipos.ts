@@ -5,6 +5,7 @@ export type FormatoConteudo = 'video_curto' | 'video_longo' | 'carrossel' | 'fot
 export type StatusConteudo = 'ideia' | 'aprovada' | 'agendada' | 'gravada' | 'em_edicao' | 'publicada' | 'descartada'
 export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
 export type Rede = 'instagram' | 'tiktok' | 'youtube'
+export type StatusPublicacao = 'planejada' | 'publicada' | 'pulada'
 
 export interface Membro {
   id: string
@@ -80,4 +81,21 @@ export interface Conteudo {
   link_publicado: string | null
   created_at: string
   referencias?: Referencia[]
+  publicacoes?: Publicacao[]
+}
+
+/** Uma rede de um conteúdo: quando sai, se saiu e o link. */
+export interface Publicacao {
+  id: string
+  conteudo_id: string
+  rede: Rede
+  data_planejada: string | null
+  publicada_em: string | null
+  link: string | null
+  status: StatusPublicacao
+}
+
+export interface MetaConteudo {
+  rede: Rede
+  por_semana: number
 }

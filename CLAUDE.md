@@ -38,7 +38,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) e `demanda_notas` (a ata das demandas).
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede) e `metas_conteudo` (meta de posts por semana em cada rede).
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -48,7 +48,13 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - `formato` é **o que a peça é**: `video_curto`, `video_longo`, `carrossel`, `foto`, `story` ou `outro` (enum `formato_peca`), com escolha única.
   - `redes` é **onde ela sai**: `instagram`, `tiktok`, `youtube` (array), com pelo menos uma marcada.
   - Não misturar os dois: Reels/TikTok são redes, não formatos.
-- **Status do conteúdo:** ideia → aprovada → agendada → gravada → em_edicao → publicada (ou descartada).
+- **Publicações (uma por rede):**
+  - `publicacoes`: `data_planejada`, `publicada_em`, `link` e `status` (`planejada`, `publicada`, `pulada`). As colunas antigas `conteudos.data_publicacao`/`link_publicado` ficaram só por compatibilidade: **não use no front**.
+  - Triggers: marcar/desmarcar rede em `conteudos.redes` cria/apaga a publicação (a que já saiu nunca é apagada); `publicada` sem data ganha hoje; todas no ar ou puladas (com ao menos uma no ar) põem o conteúdo em `publicada`, e uma voltando pra `planejada` devolve o conteúdo pra `gravada`; arrastar o conteúdo pra "Publicada" no pipeline publica todas as planejadas.
+  - O trigger que recalcula o status trava a linha do conteúdo (`for update`) antes de contar: sem isso, duas redes mudando ao mesmo tempo não publicavam o conteúdo (há teste disso no `test:db`).
+  - Front: `src/lib/publicacoes.ts` (`publicacoesAtivas` ignora descartados e puladas, `diaDaPublicacao`, `proximaData`); editor em `conteudo/Publicacoes.tsx` (salva sozinho).
+  - Metas começam em 1 por semana em cada rede.
+- **Status do conteúdo:** ideia → aprovada → agendada (rótulo **"No roteiro"**) → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.
 - **Demandas:**
