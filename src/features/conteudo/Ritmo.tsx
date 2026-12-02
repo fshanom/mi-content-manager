@@ -4,10 +4,11 @@ import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { REDES } from '../../lib/constantes'
-import { useMetas } from '../../lib/dados'
-import { fmt } from '../../lib/datas'
-import { coberturaDaSemana, estoque, funilDoMes, inicioDaSemana, pontualidade, type SituacaoSemana } from '../../lib/publicacoes'
+import { useMetaPresenca, useMetas, useStories } from '../../lib/dados'
+import { dataLocal, fmt } from '../../lib/datas'
+import { coberturaDaSemana, diasSemNada, estoque, funilDoMes, inicioDaSemana, pontualidade, presencaDaSemana, sequencia, type SituacaoSemana } from '../../lib/publicacoes'
 import type { Conteudo } from '../../lib/tipos'
+import { BolinhasSemana, BotaoStory } from './Presenca'
 import { IconePlataforma } from './Referencias'
 
 const SIMBOLO: Record<SituacaoSemana, string> = { ok: '✓', planejado: '↗', falta: '!' }
@@ -16,6 +17,8 @@ const COR: Record<SituacaoSemana, string> = { ok: 'text-diagnostico', planejado:
 /** Painel de ritmo: a semana em relação à meta, as próximas semanas, estoque, pontualidade e funil. */
 export function Ritmo({ conteudos }: { conteudos: Conteudo[] }) {
   const { data: metas = [], isSuccess: metasProntas } = useMetas()
+  const { data: metaDias, isSuccess: metaDiasPronta } = useMetaPresenca()
+  const { data: stories = [], isSuccess: storiesProntos } = useStories()
   // aberto por padrão só no desktop: no celular empurraria a agenda pra baixo
   const [aberto, setAberto] = useState(() => {
     const salvo = localStorage.getItem('ritmo-aberto')
@@ -35,10 +38,47 @@ export function Ritmo({ conteudos }: { conteudos: Conteudo[] }) {
   const funil = funilDoMes(conteudos, hoje)
   const nome = (r: string) => REDES.find((x) => x.id === r)?.rotulo ?? r
 
-  if (!metasProntas) return null
+  const presenca = presencaDaSemana(conteudos, stories, segunda, hoje)
+  const seguidos = sequencia(conteudos, stories, hoje)
+  const vazios = diasSemNada(conteudos, stories, hoje)
+
+  if (!metasProntas || !metaDiasPronta || !storiesProntos) return null
+  const metaPresenca = metaDias ?? 7
 
   return (
     <section className="mb-6 flex flex-col gap-4">
+      {/* Presença: o que mais importa (todo dia alguém tem que ver a gente) */}
+      <div className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3">
+          <h2 className="rotulo">Presença essa semana</h2>
+          <BolinhasSemana dias={presenca.dias} />
+        </div>
+        <div className="flex flex-wrap items-end gap-6">
+          <p>
+            <span className="text-3xl font-bold">{presenca.presentes}</span>
+            <span className="text-sm text-cinza-escuro">/{metaPresenca} dias</span>
+          </p>
+          <p>
+            <span className="text-3xl font-bold">{seguidos}</span>
+            <span className="text-sm text-cinza-escuro"> dia{seguidos === 1 ? '' : 's'} seguido{seguidos === 1 ? '' : 's'}</span>
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:items-end">
+          {vazios.length > 0 ? (
+            <p className="text-xs text-[#d8a59a]">
+              {vazios.length === 7
+                ? 'Nada nos próximos 7 dias'
+                : vazios.length > 3
+                  ? `${vazios.length} dos próximos 7 dias sem nada`
+                  : `Sem nada em: ${vazios.map((d) => fmt(dataLocal(d), 'EEE dd/MM')).join(', ')}`}
+            </p>
+          ) : (
+            <p className="text-xs text-cinza-claro">Os próximos 7 dias têm post planejado.</p>
+          )}
+          <BotaoStory stories={stories} />
+        </div>
+      </div>
+
       {/* Esta semana: sempre à vista */}
       <div className="card flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between gap-2">

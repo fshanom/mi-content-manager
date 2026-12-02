@@ -95,6 +95,15 @@ export interface Publicacao {
   status: StatusPublicacao
 }
 
+/** Story registrado com um toque ("Postei story"): conta como presença do dia, fora do pipeline. */
+export interface Story {
+  id: string
+  dia: string
+  rede: 'instagram' | 'tiktok'
+  criado_por: string | null
+  created_at: string
+}
+
 export interface MetaConteudo {
   rede: Rede
   por_semana: number

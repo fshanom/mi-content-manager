@@ -1,5 +1,5 @@
 import { addDays, format, startOfWeek } from 'date-fns'
-import type { Conteudo, MetaConteudo, Publicacao, Rede } from './tipos'
+import type { Conteudo, MetaConteudo, Publicacao, Rede, Story } from './tipos'
 
 const REDES_ORDEM: Rede[] = ['instagram', 'tiktok', 'youtube']
 const iso = (d: Date) => format(d, 'yyyy-MM-dd')
@@ -114,4 +114,72 @@ export function funilDoMes(conteudos: Conteudo[], hoje = new Date()) {
     .filter((d): d is number => d !== null)
   const diasAtePost = tempos.length ? Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length) : null
   return { entraram, publicadasNoMes, agora, diasAtePost }
+}
+
+/* ---------------- Presença diária ---------------- */
+// O dia conta se saiu pelo menos 1 publicação (qualquer rede, conteúdo não descartado) ou teve story.
+
+export type EstadoDia = 'post' | 'story' | 'planejado' | 'vazio' | 'futuro'
+
+export interface DiaPresenca {
+  dia: string
+  estado: EstadoDia
+  publicadas: number
+  stories: number
+  planejadas: number
+}
+
+/** Resumo por dia: quantas publicações saíram, quantos stories e quantas estão planejadas. */
+export function mapaDeDias(conteudos: Conteudo[], stories: Story[]) {
+  const mapa = new Map<string, { publicadas: number; stories: number; planejadas: number }>()
+  const pegar = (d: string) => {
+    let x = mapa.get(d)
+    if (!x) mapa.set(d, (x = { publicadas: 0, stories: 0, planejadas: 0 }))
+    return x
+  }
+  for (const p of conteudos.flatMap(publicacoesAtivas)) {
+    if (p.status === 'publicada' && p.publicada_em) pegar(p.publicada_em).publicadas++
+    else if (p.status === 'planejada' && p.data_planejada) pegar(p.data_planejada).planejadas++
+  }
+  for (const st of stories) pegar(st.dia).stories++
+  return mapa
+}
+
+export function estadoDoDia(mapa: ReturnType<typeof mapaDeDias>, dia: string, hoje: string): DiaPresenca {
+  const x = mapa.get(dia) ?? { publicadas: 0, stories: 0, planejadas: 0 }
+  const estado: EstadoDia = x.publicadas ? 'post' : x.stories ? 'story' : x.planejadas ? 'planejado' : dia < hoje ? 'vazio' : 'futuro'
+  return { dia, estado, ...x }
+}
+
+export const presente = (d: DiaPresenca) => d.estado === 'post' || d.estado === 'story'
+
+/** Os 7 dias da semana (segunda a domingo) e quantos tiveram presença. */
+export function presencaDaSemana(conteudos: Conteudo[], stories: Story[], segunda: Date, hoje = new Date()) {
+  const mapa = mapaDeDias(conteudos, stories)
+  const h = iso(hoje)
+  const dias = Array.from({ length: 7 }, (_, i) => estadoDoDia(mapa, iso(addDays(segunda, i)), h))
+  return { dias, presentes: dias.filter(presente).length }
+}
+
+/**
+ * Dias seguidos com presença até hoje. Hoje sem nada ainda não quebra a sequência
+ * (o dia não acabou): conta a partir de ontem.
+ */
+export function sequencia(conteudos: Conteudo[], stories: Story[], hoje = new Date()) {
+  const mapa = mapaDeDias(conteudos, stories)
+  const h = iso(hoje)
+  let d = presente(estadoDoDia(mapa, h, h)) ? hoje : addDays(hoje, -1)
+  let n = 0
+  while (n < 400 && presente(estadoDoDia(mapa, iso(d), h))) {
+    n++
+    d = addDays(d, -1)
+  }
+  return n
+}
+
+/** Dias a partir de hoje (inclusive) sem nada saído, planejado ou story. */
+export function diasSemNada(conteudos: Conteudo[], stories: Story[], hoje = new Date(), quantos = 7) {
+  const mapa = mapaDeDias(conteudos, stories)
+  const h = iso(hoje)
+  return Array.from({ length: quantos }, (_, i) => iso(addDays(hoje, i))).filter((d) => estadoDoDia(mapa, d, h).estado === 'futuro')
 }

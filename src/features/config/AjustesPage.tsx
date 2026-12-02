@@ -4,7 +4,7 @@ import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Avatar, Botao, Campo } from '../../components/ui'
 import { REDES } from '../../lib/constantes'
-import { useEuMembro, useGerarTokenCaptura, useIcsToken, useMetas, useSalvarMeta, useTokenCaptura } from '../../lib/dados'
+import { useEuMembro, useGerarTokenCaptura, useIcsToken, useMetaPresenca, useMetas, useSalvarMeta, useSalvarMetaPresenca, useTokenCaptura } from '../../lib/dados'
 import { IconePlataforma } from '../conteudo/Referencias'
 import { supabase } from '../../lib/supabase'
 import { FormNovaSenha } from '../auth/Login'
@@ -16,10 +16,29 @@ const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
 function MetasConteudo() {
   const { data: metas = [] } = useMetas()
   const salvar = useSalvarMeta()
+  const { data: dias = 7 } = useMetaPresenca()
+  const salvarDias = useSalvarMetaPresenca()
   return (
     <section className="card flex flex-col gap-3 p-5">
       <h2 className="rotulo">Metas de posts</h2>
-      <p className="text-sm text-cinza-claro">Quantos posts por semana a gente quer em cada rede. Vale pra banda toda e aparece no Cronograma e no Início.</p>
+      <p className="text-sm text-cinza-claro">Vale pra banda toda e aparece no Cronograma e no Início.</p>
+
+      <div className="flex flex-col gap-2 rounded-xl border border-white/10 p-3">
+        <p className="text-sm">Presença: dias com post por semana</p>
+        <p className="text-xs text-cinza-escuro">O dia conta se saiu pelo menos 1 post em qualquer rede, ou teve story. 7 = todo dia.</p>
+        <div className="flex items-center gap-1" role="group" aria-label="Dias com post por semana">
+          <Botao variante="secundario" aria-label="Menos dias" disabled={dias <= 0 || salvarDias.isPending} onClick={() => salvarDias.mutate(dias - 1)}>
+            −
+          </Botao>
+          <span className="w-8 text-center text-lg font-bold" aria-live="polite">{dias}</span>
+          <Botao variante="secundario" aria-label="Mais dias" disabled={dias >= 7 || salvarDias.isPending} onClick={() => salvarDias.mutate(dias + 1)}>
+            +
+          </Botao>
+          <span className="ml-2 text-xs text-cinza-escuro">{dias === 7 ? 'todo dia' : 'de 7'}</span>
+        </div>
+      </div>
+
+      <p className="text-sm text-cinza-claro">E por rede, quantos posts por semana:</p>
       <div className="flex flex-col gap-2">
         {REDES.map((r) => {
           const atual = metas.find((m) => m.rede === r.id)?.por_semana ?? 1

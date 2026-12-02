@@ -5,9 +5,8 @@ import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Chip, Vazio } from '../../components/ui'
 import { FORMATOS, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
-import { useConteudos, useDemandas, useEncontros, useEuMembro, useMetas } from '../../lib/dados'
-import { coberturaDaSemana, inicioDaSemana } from '../../lib/publicacoes'
-import { ChipsCobertura } from '../conteudo/Cobertura'
+import { useConteudos, useDemandas, useEncontros, useEuMembro } from '../../lib/dados'
+import { CardHoje } from './CardHoje'
 import { daqui, fmt, hojeISO, quando } from '../../lib/datas'
 import { CardDemanda } from '../demandas/DemandasPage'
 
@@ -16,7 +15,6 @@ export function InicioPage() {
   const { data: encontros = [] } = useEncontros()
   const { data: demandas = [] } = useDemandas()
   const { data: conteudos = [], isSuccess: conteudosProntos } = useConteudos()
-  const { data: metas = [], isSuccess: metasProntas } = useMetas()
   const navegar = useNavigate()
 
   const agora = new Date()
@@ -42,6 +40,9 @@ export function InicioPage() {
         subtitulo={`Oi, ${eu?.apelido || eu?.nome || ''}`}
         titulo={<TituloMisturado {...TITULOS.inicio} className="text-[2.6rem] sm:text-6xl" />}
       />
+
+      {/* Hoje: a gente já apareceu? (presença diária) */}
+      {conteudosProntos && <CardHoje conteudos={conteudos} />}
 
       {/* Próximo encontro em destaque (card invertido, como o slide tipográfico do guia) */}
       {destaque ? (
@@ -95,18 +96,6 @@ export function InicioPage() {
         <Numero n={prontos.length} rotulo="Pra editar e postar" para="/conteudo" />
       </div>
 
-      {/* Ritmo de posts da semana em relação à meta (só com os dados carregados: senão mostraria "falta" à toa) */}
-      {conteudosProntos && metasProntas && (
-        <Link
-          to="/conteudo"
-          onClick={() => localStorage.setItem('visao-conteudo', 'cronograma')}
-          className="card mb-8 flex flex-wrap items-center gap-3 p-4 transition hover:border-white/15"
-        >
-          <span className="rotulo">Ritmo da semana</span>
-          <ChipsCobertura cobertura={coberturaDaSemana(conteudos, metas, inicioDaSemana(agora), agora)} />
-          <ArrowRight size={16} className="ml-auto text-cinza-claro" />
-        </Link>
-      )}
 
       <div className="grid gap-8 lg:grid-cols-3">
         <section>

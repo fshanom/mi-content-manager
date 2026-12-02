@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia } from './tipos'
+import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story } from './tipos'
+import { format, subDays } from 'date-fns'
 
 async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await p
@@ -23,6 +24,8 @@ export function useRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'referencias' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'publicacoes' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_conteudo' }, () => qc.invalidateQueries({ queryKey: ['metas'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_gerais' }, () => qc.invalidateQueries({ queryKey: ['meta-presenca'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, () => qc.invalidateQueries({ queryKey: ['stories'] }))
       .subscribe()
     return () => {
       supabase.removeChannel(canal)
@@ -289,6 +292,47 @@ export function useSalvarMeta() {
   return useMutation({
     mutationFn: ({ rede, por_semana }: MetaConteudo) => ok(supabase.from('metas_conteudo').update({ por_semana }).eq('rede', rede).select().single()),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['metas'] }),
+  })
+}
+
+/* ---------------- Presença: meta de dias e stories ---------------- */
+export function useMetaPresenca() {
+  return useQuery({
+    queryKey: ['meta-presenca'],
+    queryFn: async () => (await ok<{ dias_com_post_por_semana: number }>(supabase.from('metas_gerais').select('dias_com_post_por_semana').single())).dias_com_post_por_semana,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useSalvarMetaPresenca() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (dias: number) => ok(supabase.from('metas_gerais').update({ dias_com_post_por_semana: dias }).eq('id', true).select().single()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['meta-presenca'] }),
+  })
+}
+
+/** Stories dos últimos 120 dias (dá pra calcular a sequência). */
+export function useStories() {
+  return useQuery({
+    queryKey: ['stories'],
+    queryFn: () => ok<Story[]>(supabase.from('stories').select('*').gte('dia', format(subDays(new Date(), 120), 'yyyy-MM-dd')).order('created_at')),
+  })
+}
+
+export function useRegistrarStory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (rede: Story['rede']) => ok<Story>(supabase.from('stories').insert({ rede }).select().single()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stories'] }),
+  })
+}
+
+export function useDesfazerStory() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => ok(supabase.from('stories').delete().eq('id', id)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stories'] }),
   })
 }
 

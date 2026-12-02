@@ -13,14 +13,33 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Botao, Vazio } from '../../components/ui'
 import { SIGLA_REDE, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
-import { useMetas, useSalvarPublicacao } from '../../lib/dados'
+import { useEuMembro, useMetas, useSalvarPublicacao, useStories } from '../../lib/dados'
 import { fmt, hojeISO } from '../../lib/datas'
-import { atrasada, coberturaDaSemana, diaDaPublicacao, inicioDaSemana, publicacoesAtivas, semanasEntre, type CoberturaRede } from '../../lib/publicacoes'
-import type { Conteudo, Encontro, Publicacao, Rede } from '../../lib/tipos'
+import {
+  atrasada,
+  coberturaDaSemana,
+  diaDaPublicacao,
+  estadoDoDia,
+  inicioDaSemana,
+  mapaDeDias,
+  presencaDaSemana,
+  publicacoesAtivas,
+  semanasEntre,
+  type CoberturaRede,
+  type DiaPresenca,
+} from '../../lib/publicacoes'
+import type { Conteudo, Encontro, Publicacao, Rede, Story } from '../../lib/tipos'
 import { ChipsCobertura } from './Cobertura'
+import { BolinhasSemana } from './Presenca'
 import { IconePlataforma } from './Referencias'
 
 type Item = { p: Publicacao; c: Conteudo }
+type Presenca = {
+  stories: Story[]
+  estado: (dia: string) => DiaPresenca
+  nome: (membroId: string | null) => string
+  semana: (segunda: Date) => { dias: DiaPresenca[]; presentes: number }
+}
 
 /** Status do conteúdo que já dá pra programar (ideia ainda não). */
 const PROGRAMAVEIS = new Set(['aprovada', 'agendada', 'gravada', 'em_edicao'])
@@ -28,6 +47,8 @@ const PROGRAMAVEIS = new Set(['aprovada', 'agendada', 'gravada', 'em_edicao'])
 /** Cronograma: calendário só de conteúdo (desktop) ou lista por semana (celular), com a gaveta "Sem data". */
 export default function Cronograma({ conteudos, todos, encontros, rede }: { conteudos: Conteudo[]; todos: Conteudo[]; encontros: Encontro[]; rede: Rede | '' }) {
   const { data: metas = [] } = useMetas()
+  const { data: stories = [] } = useStories()
+  const { membros } = useEuMembro()
   const celular = typeof window !== 'undefined' && window.innerWidth < 1024
 
   const itens = useMemo<Item[]>(
@@ -38,11 +59,16 @@ export default function Cronograma({ conteudos, todos, encontros, rede }: { cont
   const gravacoes = encontros.filter((e) => e.tipo === 'gravacao')
   // a cobertura usa todos os conteúdos: os filtros só escondem do calendário, não mudam a meta
   const cobertura = (segunda: Date) => coberturaDaSemana(todos, metas, segunda).filter((x) => !rede || x.rede === rede)
+  // presença (todo dia alguém tem que ver a gente): também com todos os conteúdos, sem filtro
+  const mapa = useMemo(() => mapaDeDias(todos, stories), [todos, stories])
+  const hoje = hojeISO()
+  const estado = (dia: string) => estadoDoDia(mapa, dia, hoje)
+  const presenca: Presenca = { stories, estado, nome: (id) => membros.find((m) => m.id === id)?.apelido || 'alguém', semana: (seg) => presencaDaSemana(todos, stories, seg) }
 
   return celular ? (
-    <ListaSemanal itens={itens} semData={semData} gravacoes={gravacoes} cobertura={cobertura} />
+    <ListaSemanal itens={itens} semData={semData} gravacoes={gravacoes} cobertura={cobertura} presenca={presenca} />
   ) : (
-    <CalendarioConteudo itens={itens} semData={semData} gravacoes={gravacoes} cobertura={cobertura} />
+    <CalendarioConteudo itens={itens} semData={semData} gravacoes={gravacoes} cobertura={cobertura} presenca={presenca} />
   )
 }
 
@@ -52,11 +78,13 @@ function CalendarioConteudo({
   semData,
   gravacoes,
   cobertura,
+  presenca,
 }: {
   itens: Item[]
   semData: Item[]
   gravacoes: Encontro[]
   cobertura: (segunda: Date) => CoberturaRede[]
+  presenca: Presenca
 }) {
   const navegar = useNavigate()
   const salvar = useSalvarPublicacao()
@@ -90,10 +118,19 @@ function CalendarioConteudo({
         extendedProps: { conteudoId: c.id },
       })
     }
+    for (const st of presenca.stories)
+      lista.push({ id: `s-${st.id}`, title: `◎ story ${SIGLA_REDE[st.rede]}`, start: st.dia, allDay: true, startEditable: false, color: 'transparent', contrastColor: '#a9a69d', display: 'list-item' })
+    // de hoje em diante, dia sem nada (nem planejado) fica em alerta: alguém tem que aparecer
+    if (visivel)
+      for (let d = visivel.ini; d < visivel.fim; d = addDays(d, 1)) {
+        const dia = fmt(d, 'yyyy-MM-dd')
+        if (dia >= hoje && presenca.estado(dia).estado === 'futuro')
+          lista.push({ id: `v-${dia}`, start: dia, allDay: true, display: 'background', color: '#d8a59a33', className: 'dia-sem-nada' })
+      }
     for (const g of gravacoes)
       lista.push({ id: `g-${g.id}`, title: 'Gravação', start: fmt(g.inicio, 'yyyy-MM-dd'), allDay: true, display: 'background', color: '#5d7093' })
     return lista
-  }, [itens, gravacoes, hoje])
+  }, [itens, gravacoes, hoje, presenca, visivel])
 
   const semanas = visivel ? semanasEntre(visivel.ini, visivel.fim) : []
 
@@ -125,6 +162,10 @@ function CalendarioConteudo({
           <span className="text-[#d8a59a]">! passou do dia</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-4 rounded-sm bg-[#5d7093]/60" /> gravação
+          </span>
+          <span>◎ story</span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-sm bg-[#d8a59a33]" /> dia sem nada
           </span>
         </p>
       </div>
@@ -174,11 +215,13 @@ function ListaSemanal({
   semData,
   gravacoes,
   cobertura,
+  presenca,
 }: {
   itens: Item[]
   semData: Item[]
   gravacoes: Encontro[]
   cobertura: (segunda: Date) => CoberturaRede[]
+  presenca: Presenca
 }) {
   const navegar = useNavigate()
   const salvar = useSalvarPublicacao()
@@ -201,6 +244,10 @@ function ListaSemanal({
             <ChevronRight size={18} />
           </button>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <BolinhasSemana dias={presenca.semana(segunda).dias} compacto />
+          <span className="text-xs text-cinza-claro">{presenca.semana(segunda).presentes}/7 dias com presença</span>
+        </div>
         <ChipsCobertura cobertura={cobertura(segunda)} />
         {!ehEssaSemana && (
           <Botao variante="fantasma" className="self-center" onClick={() => setSegunda(inicioDaSemana(new Date()))}>
@@ -214,7 +261,9 @@ function ListaSemanal({
           const dia = fmt(d, 'yyyy-MM-dd')
           const doDia = itens.filter(({ p }) => diaDaPublicacao(p) === dia)
           const gravs = gravacoes.filter((g) => fmt(g.inicio, 'yyyy-MM-dd') === dia)
-          if (!doDia.length && !gravs.length) return null
+          const storiesDoDia = presenca.stories.filter((st) => st.dia === dia)
+          // vazio de verdade (sem filtro): nenhum post saído/planejado em rede nenhuma, nem story
+          const vazio = ['futuro', 'vazio'].includes(presenca.estado(dia).estado)
           return (
             <section key={dia}>
               <h3 className={clsx('rotulo mb-2', dia === hoje && '!text-diagnostico')}>{dia === hoje ? 'Hoje' : fmt(d, "EEEE, d 'de' MMM")}</h3>
@@ -231,11 +280,25 @@ function ListaSemanal({
                     <SituacaoPub p={p} hoje={hoje} />
                   </button>
                 ))}
+                {storiesDoDia.map((st) => (
+                  <p key={st.id} className="flex items-center gap-2 px-3 text-xs text-cinza-claro">
+                    <IconePlataforma p={st.rede} size={12} /> Story de {presenca.nome(st.criado_por)}
+                  </p>
+                ))}
+                {vazio && (
+                  <p
+                    className={clsx(
+                      'rounded-[var(--radius-card)] border border-dashed px-3 py-2.5 text-xs',
+                      dia < hoje ? 'border-[#d8a59a]/30 text-[#d8a59a]/80' : 'border-[#d8a59a]/40 text-[#d8a59a]',
+                    )}
+                  >
+                    {dia < hoje ? 'Ninguém apareceu' : 'Nada pra esse dia ainda'}
+                  </p>
+                )}
               </div>
             </section>
           )
         })}
-        {dias.every((d) => !itens.some(({ p }) => diaDaPublicacao(p) === fmt(d, 'yyyy-MM-dd'))) && <Vazio>Nada programado nessa semana.</Vazio>}
       </div>
 
       <section>

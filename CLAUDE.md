@@ -38,7 +38,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede) e `metas_conteudo` (meta de posts por semana em cada rede).
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede), `metas_conteudo` (meta de posts por semana em cada rede), `metas_gerais` (uma linha: `dias_com_post_por_semana`, 0 a 7) e `stories` (registro leve de "Postei story").
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -58,6 +58,11 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - Desktop (≥1024px): FullCalendar só de conteúdo (semana começa na segunda), arrastar evento planejado muda `data_planejada`; gaveta "Sem data" (publicações planejadas sem dia, de conteúdos aprovados/no roteiro/gravados/em edição) usa o `Draggable` da v7 + callback `drop`; gravações como evento de fundo; painel "Semanas na tela".
   - Celular: lista por semana (segunda a domingo) + "Definir data" na gaveta.
   - Cobertura da semana (`coberturaDaSemana` em `lib/publicacoes.ts`): `ok` (saiu ≥ meta), `planejado` (só fecha se o planejado sair), `falta`. Semana passada não conta planejado. Usa **todos** os conteúdos (os filtros da tela não mudam a meta). Chips em `conteudo/Cobertura.tsx` (fora do Cronograma pra não puxar o FullCalendar).
+- **Presença diária** (a meta principal: "todo dia as pessoas precisam ver a gente"):
+  - O dia conta se saiu pelo menos 1 publicação (qualquer rede, conteúdo não descartado, não pulada) **ou** teve story. Funções em `lib/publicacoes.ts`: `mapaDeDias`, `estadoDoDia` (post / story / planejado / vazio / futuro), `presencaDaSemana`, `sequencia` (hoje vazio não quebra; conta a partir de ontem) e `diasSemNada`.
+  - `stories`: "Postei story" com um toque (Instagram ou TikTok), `dia` padrão = hoje em Brasília, fora do pipeline; cada um desfaz só o próprio. Hooks `useStories` (últimos 120 dias), `useRegistrarStory`, `useDesfazerStory`.
+  - Telas: card **"Hoje"** no topo do Início (`inicio/CardHoje.tsx`, alerta se nada saiu; depois das 18h "Hoje ainda ninguém postou"), "Presença essa semana" no topo do Ritmo (7 bolinhas, x/meta, sequência, próximos dias sem nada), dias vazios em alerta no Cronograma (evento de fundo com `className: 'dia-sem-nada'` — na v7 é `className`, não `classNames`) e "Nada pra esse dia ainda" na lista do celular. Componentes em `conteudo/Presenca.tsx`.
+  - Ajustes: "Presença: dias com post por semana" (padrão 7).
 - **Ritmo** (`conteudo/Ritmo.tsx`, no topo do Cronograma; métricas abertas por padrão só no desktop):
   - essa semana por rede (saiu/meta + planejadas), próximas 4 semanas (✓ ↗ !), estoque (planejadas de conteúdos gravados/em edição ÷ meta = semanas; aviso "Hora de marcar gravação" abaixo de 2), pontualidade nas últimas 8 semanas (no dia / atrasou / não saiu) e o mês (ideias novas → no ar, foto atual das etapas, média de dias da ideia ao primeiro post).
   - **Sem histórico de status**: o app não guarda quando o conteúdo mudou de etapa, então o funil é a foto de agora. Se quiserem funil de verdade, precisa de uma tabela de histórico.
