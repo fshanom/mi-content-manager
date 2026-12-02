@@ -76,8 +76,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!dono) return res.status(401).json({ erro: 'token inválido' })
 
   if (req.method === 'GET') {
-    const url = extrairUrl(req.query.url)
-    if (!url) return res.status(400).json({ erro: 'url inválida' })
+    // Se o Atalho não codificar o link, o "&" dele quebra a query: tenta também a query crua.
+    const queryCrua = String(req.url ?? '').split('?').slice(1).join('?')
+    const url = extrairUrl(req.query.url) ?? extrairUrl(decodificar(queryCrua))
+    // `recebido` ajuda a ver no celular o que o Atalho mandou (a rota já exige o token)
+    if (!url) return res.status(400).json({ erro: 'url inválida', recebido: req.query.url ?? null })
     const { titulo } = await previa(url)
     return res.status(200).json({ url, titulo, plataforma: plataformaDe(url) })
   }
@@ -86,7 +89,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const corpo = (typeof req.body === 'string' ? safeJson(req.body) : req.body) ?? {}
   const url = extrairUrl(corpo.url)
-  if (!url) return res.status(400).json({ erro: 'url inválida' })
+  if (!url) return res.status(400).json({ erro: 'url inválida', recebido: corpo.url ?? null })
 
   const formato = corpo.formato ? FORMATOS[normalizar(corpo.formato)] : 'video_curto'
   if (!formato) return res.status(400).json({ erro: `formato inválido: ${corpo.formato}` })
@@ -112,6 +115,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   return res.status(200).json({ ok: true, id: conteudo.id, titulo: conteudo.titulo })
+}
+
+function decodificar(s: string) {
+  try { return decodeURIComponent(s) } catch { return s }
 }
 
 function safeJson(s: string) {
