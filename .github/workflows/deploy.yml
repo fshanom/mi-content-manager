@@ -80,7 +80,7 @@ jobs:
         run: supabase migration list --remote="$SUPABASE_PROJECT_ID"
       # Só aplica supabase/migrations; o seed.sql (dados de exemplo) nunca vai para produção.
       - name: Aplicar migrations
-        run: supabase db push --remote="$SUPABASE_PROJECT_ID"
+        run: supabase db push --remote="$SUPABASE_PROJECT_ID" --yes
 
   vercel:
     name: Deploy na Vercel
