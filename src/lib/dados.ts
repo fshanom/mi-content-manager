@@ -195,6 +195,31 @@ export function useExcluirReferencia() {
   })
 }
 
+/* ---------------- Token de captura (Atalho do iPhone) ---------------- */
+export function useTokenCaptura() {
+  return useQuery({
+    queryKey: ['token-captura'],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('meu_token_captura')
+      if (error) throw new Error(error.message)
+      return data as string | null
+    },
+  })
+}
+
+/** Gera um token novo; o antigo para de funcionar. */
+export function useGerarTokenCaptura() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc('gerar_token_captura')
+      if (error) throw new Error(error.message)
+      return data as string
+    },
+    onSuccess: (token) => qc.setQueryData(['token-captura'], token),
+  })
+}
+
 /* ---------------- Feed .ics ---------------- */
 export function useIcsToken() {
   return useQuery({

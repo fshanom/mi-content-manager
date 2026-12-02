@@ -14,12 +14,20 @@ function apiLocal(): Plugin {
         if (!url.pathname.startsWith('/api/')) return next()
         try {
           const mod = await server.ssrLoadModule(`/api/${url.pathname.slice(5)}.ts`)
+          // Como na Vercel: o corpo JSON chega já lido em req.body
+          let corpo: unknown
+          if (req.method === 'POST') {
+            const partes: Buffer[] = []
+            for await (const p of req) partes.push(p as Buffer)
+            const texto = Buffer.concat(partes).toString()
+            try { corpo = JSON.parse(texto) } catch { corpo = texto }
+          }
           const r = Object.assign(res, {
             status(c: number) { res.statusCode = c; return r },
             send(b: string) { res.end(b) },
             json(b: unknown) { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(b)) },
           })
-          await mod.default(Object.assign(req, { query: Object.fromEntries(url.searchParams) }), r)
+          await mod.default(Object.assign(req, { query: Object.fromEntries(url.searchParams), body: corpo }), r)
         } catch (e) {
           res.statusCode = 500
           res.end(String(e))

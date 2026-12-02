@@ -3,12 +3,98 @@ import { useState } from 'react'
 import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Avatar, Botao, Campo } from '../../components/ui'
-import { useEuMembro, useIcsToken } from '../../lib/dados'
+import { useEuMembro, useGerarTokenCaptura, useIcsToken, useTokenCaptura } from '../../lib/dados'
 import { supabase } from '../../lib/supabase'
 import { FormNovaSenha } from '../auth/Login'
 import { useQueryClient } from '@tanstack/react-query'
 
 const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
+
+/** Passo a passo do Atalho que manda uma ideia do Insta/TikTok pro app (iPhone não tem "compartilhar pro PWA"). */
+function AtalhoIphone() {
+  const { data: token } = useTokenCaptura()
+  const gerar = useGerarTokenCaptura()
+  const [copiado, setCopiado] = useState<'token' | 'url' | null>(null)
+  const endereco = `${window.location.origin}/api/captura`
+
+  const copiar = async (texto: string, qual: 'token' | 'url') => {
+    await navigator.clipboard.writeText(texto)
+    setCopiado(qual)
+    setTimeout(() => setCopiado(null), 2000)
+  }
+
+  return (
+    <section className="card flex flex-col gap-4 p-5">
+      <h2 className="rotulo">iPhone: mandar ideia do Insta e do TikTok</h2>
+      <p className="text-sm text-cinza-claro">
+        No Android, o app já aparece no compartilhar. No iPhone, a gente usa um Atalho: ele pergunta título, formato e redes, e salva a ideia sem tirar você do Insta.
+      </p>
+
+      <Campo rotulo="Endereço">
+        <div className="flex gap-2">
+          <input readOnly value={endereco} className="campo font-mono text-xs" onFocus={(e) => e.target.select()} />
+          <Botao variante="secundario" onClick={() => copiar(endereco, 'url')} aria-label="Copiar endereço">
+            {copiado === 'url' ? <Check size={14} /> : <Copy size={14} />}
+          </Botao>
+        </div>
+      </Campo>
+
+      <Campo rotulo="Seu token">
+        <div className="flex gap-2">
+          <input readOnly value={token ?? ''} className="campo font-mono text-xs" onFocus={(e) => e.target.select()} />
+          <Botao variante="secundario" disabled={!token} onClick={() => token && copiar(token, 'token')} aria-label="Copiar token">
+            {copiado === 'token' ? <Check size={14} /> : <Copy size={14} />}
+          </Botao>
+        </div>
+      </Campo>
+      <p className="text-xs text-cinza-escuro">O token é só seu e as ideias saem no seu nome. Não posta em lugar nenhum.</p>
+
+      <div className="flex flex-col gap-2 text-sm">
+        <p className="rotulo">Montando o Atalho (app Atalhos)</p>
+        <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-cinza-claro">
+          <li>
+            Cria um atalho novo chamado <strong className="text-diagnostico">Mandar pra MI</strong>. Nos detalhes, liga <em>Mostrar na Folha de Compartilhamento</em> e deixa só <em>URLs</em> e <em>Texto</em>.
+          </li>
+          <li>
+            <em>Obter Conteúdo da URL</em>: endereço acima com <code>?url=</code> e a <em>Entrada do Atalho</em> no final. Método GET, com o cabeçalho <code>Authorization</code> valendo{' '}
+            <code>Bearer</code>, um espaço e o seu token.
+          </li>
+          <li>
+            <em>Obter Valor do Dicionário</em> pela chave <code>titulo</code>.
+          </li>
+          <li>
+            <em>Pedir Entrada</em> (texto) com a pergunta "Título?" e o valor do passo anterior como resposta padrão.
+          </li>
+          <li>
+            <em>Escolher da Lista</em> com: Vídeo curto, Vídeo longo, Carrossel, Foto, Story e Outro.
+          </li>
+          <li>
+            <em>Escolher da Lista</em> com Instagram, TikTok e YouTube, ligando <em>Selecionar Vários</em> e <em>Selecionar Tudo</em>.
+          </li>
+          <li>
+            <em>Obter Conteúdo da URL</em> no endereço acima, método POST, cabeçalho igual ao do passo 2 e corpo JSON com <code>url</code> (Entrada do Atalho), <code>titulo</code> (passo 4),{' '}
+            <code>formato</code> (passo 5) e <code>redes</code> (passo 6, como lista).
+          </li>
+          <li>
+            <em>Mostrar Notificação</em> com "Ideia salva".
+          </li>
+        </ol>
+        <p className="text-xs text-cinza-escuro">Depois é só compartilhar um Reel ou TikTok e tocar em "Mandar pra MI".</p>
+      </div>
+
+      <Botao
+        variante="secundario"
+        className="justify-self-start"
+        disabled={gerar.isPending}
+        onClick={() => {
+          if (window.confirm('Gerar um token novo? O Atalho atual para de funcionar até você trocar o token nele.')) gerar.mutate()
+        }}
+      >
+        Gerar outro token
+      </Botao>
+    </section>
+  )
+}
 
 export function AjustesPage() {
   const { eu, membros } = useEuMembro()
@@ -84,6 +170,8 @@ export function AjustesPage() {
           </div>
           <p className="text-xs text-cinza-escuro">Esse link é secreto: não posta em lugar nenhum.</p>
         </section>
+
+        <AtalhoIphone />
 
         <section className="card flex flex-col gap-3 p-5">
           <h2 className="rotulo">A banda</h2>

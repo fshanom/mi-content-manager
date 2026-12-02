@@ -7,7 +7,7 @@ A central da **Memórias Idôneas**: agenda, demandas e conteúdo num lugar só,
 - **Encontro:** detalhes, demandas do dia e, em dias de gravação, o **roteiro**: você escolhe ideias do banco, ordena arrastando e marca "gravado".
 - **Demandas:** kanban (A fazer → Fazendo → Travada → Feita) ou lista com filtros.
 - **Conteúdo:** banco de ideias com referências do Instagram, TikTok e YouTube, num pipeline Ideia → Aprovada → Agendada → Gravada → Em edição → Publicada.
-- **Nova ideia ("+"):** cola um link e pronto. No Android, dá pra compartilhar direto do Insta ou do TikTok pro app instalado.
+- **Nova ideia ("+"):** cola um link e pronto. No Android, dá pra compartilhar direto do Insta ou do TikTok pro app instalado. No iPhone, um Atalho (passo a passo em *Ajustes*) faz o mesmo e pergunta título, formato e redes.
 - **Ajustes:** perfil e link do feed `.ics` para assinar a agenda no Google ou Apple Calendar.
 
 Tudo atualiza em tempo real entre os três.
@@ -58,6 +58,7 @@ supabase/migrations/   schema, RLS (só membros acessam) e triggers
 supabase/seed.sql      dados de exemplo (e-mails fictícios)
 api/agenda.ics.ts      feed de calendário (protegido por token)
 api/preview.ts         prévia de links do TikTok e do YouTube (oEmbed)
+api/captura.ts         salva ideias vindas do Atalho do iPhone (token pessoal)
 src/lib/               cliente Supabase, hooks de dados, tipos, datas
 src/components/        layout, Kanban genérico, título com letras misturadas, UI
 src/features/          inicio, agenda, demandas, conteudo, config, auth

@@ -24,6 +24,8 @@ supabase/migrations/        schema, RLS, triggers (numeradas 2026120200000N_*.sq
 supabase/seed.sql           dados de exemplo locais (e-mails fictícios @exemplo.com)
 api/agenda.ics.ts           feed .ics (token secreto da tabela config, service key)
 api/preview.ts              prévia oEmbed (TikTok/YouTube; Instagram não tem)
+api/captura.ts              captura pelo Atalho do iPhone (GET sugere título, POST cria ideia + referência;
+                            Bearer = token pessoal de `tokens_captura`; autocontido de propósito)
 src/lib/                    supabase.ts, auth.tsx (sessão, recuperação, erroAuth), dados.ts (hooks
                             TanStack + realtime), tipos.ts, constantes.ts (rótulos, enums), datas.ts
 src/components/             Layout (sidebar/tab bar/+), Kanban genérico, TituloMisturado, ui/ (Botao,
@@ -36,7 +38,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias` e `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`).
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) e `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`).
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -75,6 +77,12 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 - **Auth no Supabase cloud:** "Confirm email" desligado. Site URL e Redirect URLs (`…/**`) apontam para a URL da Vercel. O SMTP padrão manda só uns 2 e-mails por hora; um SMTP próprio (Resend) é a melhoria pendente.
 - **Ordem do deploy:** as migrations rodam **antes** do front, então o front antigo fica no ar por cerca de 1 minuto. Prefira migrations compatíveis com a versão anterior; se não der, avise.
 - **API do GitHub sem token:** o limite é 60 consultas por hora. Não faça polling apertado do Actions. Para saber se publicou, confira se um texto novo aparece no bundle de produção (curl na home → `assets/index-*.js` → grep).
+
+## iPhone (sem app nativo)
+- O iOS não tem `share_target`, então o iPhone usa o **Atalho "Mandar pra MI"** (app Atalhos) chamando `api/captura.ts` com o token pessoal. O passo a passo está em Ajustes → "iPhone" (`AtalhoIphone`). O Android usa o `share_target` do PWA.
+- A API aceita o formato por id ou rótulo ("Vídeo curto") e as redes como lista ou texto; sem redes, usa Instagram + TikTok (o mesmo padrão da Captura rápida).
+- Funções de `api/` ficam **autocontidas**: o projeto é ESM e import relativo entre funções na Vercel pede extensão, então não compartilhamos código entre elas.
+- PWA no iOS: meta tags `apple-mobile-web-app-*` no `index.html` e fonte de 16px em inputs de toque (`index.css`) para o Safari não dar zoom.
 
 ## Comandos
 ```bash
