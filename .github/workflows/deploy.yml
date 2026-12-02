@@ -37,6 +37,8 @@ jobs:
     name: Segredos configurados?
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Os segredos estão no environment PRD; só jobs que o declaram conseguem lê-los.
+    environment: PRD
     outputs:
       supabase: ${{ steps.v.outputs.supabase }}
       vercel: ${{ steps.v.outputs.vercel }}
@@ -62,7 +64,7 @@ jobs:
     needs: [checar, segredos]
     if: needs.segredos.outputs.supabase == 'true'
     runs-on: ubuntu-latest
-    environment: production
+    environment: PRD
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -85,7 +87,7 @@ jobs:
     if: always() && needs.checar.result == 'success' && needs.segredos.outputs.vercel == 'true' && (needs.supabase.result == 'success' || needs.supabase.result == 'skipped')
     runs-on: ubuntu-latest
     environment:
-      name: production
+      name: PRD
       url: ${{ steps.deploy.outputs.url }}
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

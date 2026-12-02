@@ -76,7 +76,7 @@ Segue o manual de Nathan Muzy dos Santos (`~/memorias-idoneas-identidade/GUIA-DE
 
 O `seed.sql` nunca vai para produção. Enquanto os segredos não estiverem configurados, os passos de deploy são pulados com um aviso, sem falhar.
 
-Os segredos ficam em *Settings → Secrets and variables → Actions*:
+Os segredos ficam no environment **PRD** (*Settings → Environments → PRD*):
 
 | Segredo | Onde pegar |
 |---|---|
