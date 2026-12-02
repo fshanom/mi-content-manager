@@ -1,6 +1,6 @@
 -- MI Content Manager: schema base
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 create type tipo_encontro as enum ('ensaio', 'show', 'reuniao', 'gravacao', 'outro');
 create type status_demanda as enum ('a_fazer', 'fazendo', 'bloqueada', 'feita');
@@ -87,6 +87,6 @@ create index referencias_conteudo_idx on referencias (conteudo_id);
 -- Configuração única (segredo do feed .ics). Só a service key lê.
 create table config (
   id boolean primary key default true check (id),
-  ics_token text not null default encode(gen_random_bytes(24), 'hex')
+  ics_token text not null default encode(extensions.gen_random_bytes(24), 'hex')
 );
 insert into config default values;
