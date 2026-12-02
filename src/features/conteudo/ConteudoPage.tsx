@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Clapperboard, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
 import { Kanban } from '../../components/kanban/Kanban'
@@ -14,8 +14,10 @@ import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo 
 import { CapturaRapida } from './CapturaRapida'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
 
-type Visao = 'kanban' | 'lista'
+type Visao = 'kanban' | 'lista' | 'cronograma'
 const COLUNAS = STATUS_CONTEUDO.filter((s) => s.id !== 'descartada')
+// o calendário é pesado: só carrega quando abre o Cronograma
+const Cronograma = lazy(() => import('./Cronograma'))
 
 export function ConteudoPage() {
   const { data: conteudos = [], isLoading } = useConteudos()
@@ -61,7 +63,7 @@ export function ConteudoPage() {
         titulo={<TituloMisturado {...TITULOS.conteudo} className="text-5xl sm:text-6xl" />}
         acoes={
           <>
-            <Alternador opcoes={[{ id: 'kanban', rotulo: 'Pipeline' }, { id: 'lista', rotulo: 'Lista' }]} valor={visao} aoMudar={mudarVisao} />
+            <Alternador opcoes={[{ id: 'kanban', rotulo: 'Pipeline' }, { id: 'lista', rotulo: 'Lista' }, { id: 'cronograma', rotulo: 'Cronograma' }]} valor={visao} aoMudar={mudarVisao} />
             <Botao onClick={() => setCapturando(true)}>
               <Plus size={14} /> Ideia
             </Botao>
@@ -77,7 +79,11 @@ export function ConteudoPage() {
         {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
       </div>
 
-      {isLoading ? null : visao === 'kanban' ? (
+      {isLoading ? null : visao === 'cronograma' ? (
+        <Suspense fallback={null}>
+          <Cronograma conteudos={filtrados} todos={conteudos} encontros={encontros} rede={filtro.rede} />
+        </Suspense>
+      ) : visao === 'kanban' ? (
         <Kanban
           colunas={COLUNAS}
           itens={filtrados}

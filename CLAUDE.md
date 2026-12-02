@@ -54,6 +54,10 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - O trigger que recalcula o status trava a linha do conteúdo (`for update`) antes de contar: sem isso, duas redes mudando ao mesmo tempo não publicavam o conteúdo (há teste disso no `test:db`).
   - Front: `src/lib/publicacoes.ts` (`publicacoesAtivas` ignora descartados e puladas, `diaDaPublicacao`, `proximaData`); editor em `conteudo/Publicacoes.tsx` (salva sozinho).
   - Metas começam em 1 por semana em cada rede.
+- **Cronograma** (aba em Conteúdo, `conteudo/Cronograma.tsx`, carregado sob demanda):
+  - Desktop (≥1024px): FullCalendar só de conteúdo (semana começa na segunda), arrastar evento planejado muda `data_planejada`; gaveta "Sem data" (publicações planejadas sem dia, de conteúdos aprovados/no roteiro/gravados/em edição) usa o `Draggable` da v7 + callback `drop`; gravações como evento de fundo; painel "Semanas na tela".
+  - Celular: lista por semana (segunda a domingo) + "Definir data" na gaveta.
+  - Cobertura da semana (`coberturaDaSemana` em `lib/publicacoes.ts`): `ok` (saiu ≥ meta), `planejado` (só fecha se o planejado sair), `falta`. Semana passada não conta planejado. Usa **todos** os conteúdos (os filtros da tela não mudam a meta). Chips em `conteudo/Cobertura.tsx` (fora do Cronograma pra não puxar o FullCalendar).
 - **Status do conteúdo:** ideia → aprovada → agendada (rótulo **"No roteiro"**) → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.
