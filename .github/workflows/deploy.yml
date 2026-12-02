@@ -1,0 +1,109 @@
+name: CI e deploy
+
+# PR: só checa (tipos + build).
+# Push na main: checa -> aplica migrations no Supabase -> publica na Vercel.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Um deploy por vez; um push novo não interrompe uma migration no meio.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checar:
+    name: Tipos e build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          # Valores fictícios só para o build de checagem; o build real usa o env da Vercel.
+          VITE_SUPABASE_URL: https://exemplo.supabase.co
+          VITE_SUPABASE_ANON_KEY: anon
+
+  # Enquanto os segredos não estiverem configurados, os jobs de deploy são pulados
+  # em vez de falhar.
+  segredos:
+    name: Segredos configurados?
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      supabase: ${{ steps.v.outputs.supabase }}
+      vercel: ${{ steps.v.outputs.vercel }}
+    steps:
+      - id: v
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          s=false; v=false
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_ID" ] && s=true
+          [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ] && v=true
+          echo "supabase=$s" >> "$GITHUB_OUTPUT"; echo "vercel=$v" >> "$GITHUB_OUTPUT"
+          [ "$s" = true ] || echo "::warning::Segredos do Supabase ausentes: migrations não aplicadas."
+          [ "$v" = true ] || echo "::warning::Segredos da Vercel ausentes: deploy não feito."
+
+  supabase:
+    name: Migrations no Supabase
+    needs: [checar, segredos]
+    if: needs.segredos.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+      - name: Migrations pendentes
+        run: supabase migration list --password "$SUPABASE_DB_PASSWORD"
+      # Só aplica supabase/migrations; o seed.sql (dados de exemplo) nunca vai para produção.
+      - run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+
+  vercel:
+    name: Deploy na Vercel
+    needs: [checar, segredos, supabase]
+    # Roda depois das migrations; se o Supabase foi pulado (sem segredos), ainda publica.
+    if: always() && needs.checar.result == 'success' && needs.segredos.outputs.vercel == 'true' && (needs.supabase.result == 'success' || needs.supabase.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm i -g vercel@latest
+      # Baixa as variáveis de produção configuradas na Vercel (VITE_SUPABASE_*, SUPABASE_*).
+      - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - run: vercel build --prod --token="$VERCEL_TOKEN"
+      - id: deploy
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Publicado em $url" >> "$GITHUB_STEP_SUMMARY"

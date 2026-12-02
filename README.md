@@ -68,3 +68,22 @@ Segue o manual de Nathan Muzy dos Santos (`~/memorias-idoneas-identidade/GUIA-DE
 - **Logos:** o selo MI e a assinatura horizontal vêm do kit oficial.
 
 > ⚠️ **Licença da fonte:** a ITC Avant Garde é comercial, e servi-la na web (`public/fonts/avantgarde-*.woff2`) normalmente exige licença de webfont. Como o app é privado, ela está aqui para uso da banda. Se quiserem evitar o risco, troquem os arquivos por uma fonte livre parecida (ex.: Questrial) e ajustem `--font-sans` em `src/index.css`. As outras fontes são OFL (livres).
+
+## Deploy automático (GitHub Actions)
+`.github/workflows/deploy.yml`:
+- **Pull request:** checa os tipos e roda o build.
+- **Push na `main`:** checa → aplica as migrations no Supabase (`supabase db push`) → publica na Vercel (produção).
+
+O `seed.sql` nunca vai para produção. Enquanto os segredos não estiverem configurados, os passos de deploy são pulados com um aviso, sem falhar.
+
+Os segredos ficam em *Settings → Secrets and variables → Actions*:
+
+| Segredo | Onde pegar |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | supabase.com → Account → Access Tokens |
+| `SUPABASE_PROJECT_ID` | o *ref* do projeto (Project Settings → General) |
+| `SUPABASE_DB_PASSWORD` | a senha do banco, definida ao criar o projeto |
+| `VERCEL_TOKEN` | vercel.com → Account Settings → Tokens |
+| `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` | rode `npx vercel link` na pasta e copie de `.vercel/project.json` |
+
+As variáveis do app (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) ficam no painel da Vercel, em *Project → Settings → Environment Variables*. O pipeline baixa essas variáveis com `vercel pull`. O `vercel.json` desliga o deploy automático da própria Vercel, para não publicar duas vezes.
