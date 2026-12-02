@@ -18,6 +18,16 @@ insert into demandas (titulo, status, prioridade, responsavel_id, prazo) values
   ('Atualizar o link da bio', 'feita', 'baixa', (select id from m where apelido = 'Marcus'), current_date - 2),
   ('Orçar a luz para as gravações', 'a_fazer', 'media', (select id from m where apelido = 'Marcus'), current_date - 1);
 
+-- Ata de exemplo
+insert into demanda_notas (demanda_id, texto, criado_por, created_at, updated_at)
+select d.id, n.texto, (select id from membros where apelido = n.quem), now() - n.ha, now() - n.ha
+from demandas d,
+  (values
+    ('Marcus vai levar dois orçamentos: um de LED simples e um de luz com tripé.', 'Gabriel', interval '3 days'),
+    ('Ficou combinado teto de R$ 400. Se passar, a gente aluga em vez de comprar.', 'Filipe', interval '1 day')
+  ) as n (texto, quem, ha)
+where d.titulo = 'Orçar a luz para as gravações';
+
 insert into conteudos (titulo, descricao, formato, redes, status) values
   ('Como nasceu "O Que Posso Fazer?"', 'Gabriel conta de onde veio a letra. Tom investigativo.', 'video_curto', '{instagram,tiktok}', 'aprovada'),
   ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'video_curto', '{tiktok,instagram}', 'ideia'),

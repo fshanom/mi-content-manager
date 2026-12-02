@@ -1,6 +1,5 @@
 import { addDays, isBefore, parseISO } from 'date-fns'
 import { ArrowRight, Clapperboard, MapPin } from 'lucide-react'
-import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
@@ -8,8 +7,6 @@ import { Chip, Vazio } from '../../components/ui'
 import { FORMATOS, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
 import { useConteudos, useDemandas, useEncontros, useEuMembro } from '../../lib/dados'
 import { daqui, fmt, hojeISO, quando } from '../../lib/datas'
-import type { Demanda } from '../../lib/tipos'
-import { DemandaForm } from '../demandas/DemandaForm'
 import { CardDemanda } from '../demandas/DemandasPage'
 
 export function InicioPage() {
@@ -17,7 +14,6 @@ export function InicioPage() {
   const { data: encontros = [] } = useEncontros()
   const { data: demandas = [] } = useDemandas()
   const { data: conteudos = [] } = useConteudos()
-  const [demandaAberta, setDemandaAberta] = useState<Demanda | null>(null)
   const navegar = useNavigate()
 
   const agora = new Date()
@@ -121,7 +117,7 @@ export function InicioPage() {
           <h2 className="rotulo mb-3">{atrasadas.length ? 'Atrasadas' : 'Comigo'}</h2>
           <div className="flex flex-col gap-2">
             {[...atrasadas, ...minhas].slice(0, 8).map((d) => (
-              <CardDemanda key={d.id} d={d} membro={membro(d.responsavel_id)} aoAbrir={() => setDemandaAberta(d)} />
+              <CardDemanda key={d.id} d={d} membro={membro(d.responsavel_id)} aoAbrir={() => navegar(`/demandas/${d.id}`)} />
             ))}
             {!atrasadas.length && !minhas.length && <Vazio>Nada contigo agora.</Vazio>}
           </div>
@@ -142,7 +138,6 @@ export function InicioPage() {
         </section>
       </div>
 
-      <DemandaForm demanda={demandaAberta} aberto={demandaAberta !== null} aoFechar={() => setDemandaAberta(null)} />
     </>
   )
 }

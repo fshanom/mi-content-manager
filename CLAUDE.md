@@ -38,7 +38,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) e `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`).
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) e `demanda_notas` (a ata das demandas).
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -51,6 +51,12 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 - **Status do conteúdo:** ideia → aprovada → agendada → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.
+- **Demandas:**
+  - Cada demanda tem página própria (`/demandas/:id`, `DemandaDetalhePage`): campos editáveis + **ata** (`demanda_notas`). O modal `DemandaForm` ficou só pra **criar**.
+  - Ata: cada nota tem autor (`criado_por`, trigger), `encontro_id` opcional ("falado em") e `tipo` (`texto` ou `conclusao`). Só o autor edita/apaga a própria nota de texto; a nota de `conclusao` qualquer integrante apaga (ao desmarcar o check).
+  - `concluida_em` (date): trigger preenche com hoje ao virar `feita` e limpa ao sair de `feita`.
+  - Check na tela do encontro: RPC `marcar_demanda_no_encontro(p_demanda, p_encontro, p_feita)` (security invoker) muda status, grava a data **do encontro** e cria/tira a nota "Concluída no ensaio de dd/MM", tudo de uma vez. A tela mostra: ligadas ao encontro, concluídas no dia e "Outras em aberto" (recolhível).
+  - `?encontro=<id>` na página da demanda = veio do encontro (o "voltar" leva pra lá e a nota nova já sai marcada com ele).
 - **Kanban:** a ordem é `ordem` (double), e um card solto entre dois vizinhos recebe o ponto médio entre eles.
 - **Datas:** `inicio`/`fim` são `timestamptz`. Prazos e publicações são `date`, então use `dataLocal()` para não pular de dia por causa do fuso.
 
@@ -82,7 +88,8 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 - O iOS não tem `share_target`, então o iPhone usa o **Atalho "Mandar pra MI"** (app Atalhos) chamando `api/captura.ts` com o token pessoal. O passo a passo está em Ajustes → "iPhone" (`AtalhoIphone`). O Android usa o `share_target` do PWA.
 - A API aceita o formato por id ou rótulo ("Vídeo curto") e as redes como lista ou texto; sem redes, usa Instagram + TikTok (o mesmo padrão da Captura rápida).
 - Funções de `api/` ficam **autocontidas**: o projeto é ESM e import relativo entre funções na Vercel pede extensão, então não compartilhamos código entre elas.
-- PWA no iOS: meta tags `apple-mobile-web-app-*` no `index.html` e fonte de 16px em inputs de toque (`index.css`) para o Safari não dar zoom.
+- PWA no iOS: meta tags `apple-mobile-web-app-*` no `index.html` e fonte de 16px nos `.campo` em telas de toque (`index.css`) para o Safari não dar zoom. Não aplique isso a todo input/textarea: os títulos grandes (`text-3xl`) seriam encolhidos.
+- Layout no celular: o `main` reserva embaixo a altura da tab bar + o botão "+". Em grid de uma coluna use `grid-cols-[minmax(0,1fr)]`; sem isso, um `<select>` com opção longa alarga a página e o celular reduz o zoom.
 
 ## Comandos
 ```bash

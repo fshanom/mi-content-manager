@@ -56,12 +56,12 @@
       placeholder:text-cinza-escuro focus:border-cinza-claro focus:outline-none;
   }
   .destaque { font-family: var(--font-serifa-italica); font-style: italic; font-weight: 400; }
+  /* iPhone dá zoom ao focar campo com fonte menor que 16px. Só nos .campo: títulos grandes não são afetados. */
+  @media (pointer: coarse) {
+    .campo { font-size: 16px; }
+  }
 }
 
-/* iPhone dá zoom ao focar input com fonte menor que 16px. Fora das @layer pra vencer o text-sm do .campo. */
-@media (pointer: coarse) {
-  input, textarea, select { font-size: 16px; }
-}
 
 /* ---------- FullCalendar v7 (tema classic) com a paleta da banda ---------- */
 .agenda-mi {

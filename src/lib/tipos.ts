@@ -37,7 +37,21 @@ export interface Demanda {
   prazo: string | null
   encontro_id: string | null
   ordem: number
+  /** data (yyyy-MM-dd) em que virou "feita"; vazio se não está feita */
+  concluida_em: string | null
   created_at: string
+}
+
+/** Uma entrada da ata da demanda. `conclusao` é a nota automática do check no encontro. */
+export interface DemandaNota {
+  id: string
+  demanda_id: string
+  texto: string
+  tipo: 'texto' | 'conclusao'
+  encontro_id: string | null
+  criado_por: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface Referencia {

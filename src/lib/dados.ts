@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Conteudo, Demanda, Encontro, Membro, Referencia } from './tipos'
+import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, Referencia } from './tipos'
 
 async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await p
@@ -18,6 +18,7 @@ export function useRealtime() {
       .channel('mudancas-banda')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'encontros' }, () => qc.invalidateQueries({ queryKey: ['encontros'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'demandas' }, () => qc.invalidateQueries({ queryKey: ['demandas'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'demanda_notas' }, () => qc.invalidateQueries({ queryKey: ['notas'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conteudos' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'referencias' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
       .subscribe()
@@ -113,6 +114,63 @@ export function useExcluirDemanda() {
   return useMutation({
     mutationFn: (id: string) => ok(supabase.from('demandas').delete().eq('id', id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['demandas'] }),
+  })
+}
+
+/** Check de concluída na tela do encontro: status, data do encontro e nota automática na ata, de uma vez. */
+export function useMarcarDemandaNoEncontro() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ demandaId, encontroId, feita }: { demandaId: string; encontroId: string; feita: boolean; dia: string }) =>
+      ok<Demanda>(supabase.rpc('marcar_demanda_no_encontro', { p_demanda: demandaId, p_encontro: encontroId, p_feita: feita })),
+    // o check responde na hora; o banco confirma depois
+    onMutate: async ({ demandaId, feita, dia }) => {
+      await qc.cancelQueries({ queryKey: ['demandas'] })
+      const antes = qc.getQueryData<Demanda[]>(['demandas'])
+      qc.setQueryData<Demanda[]>(['demandas'], (lista) =>
+        lista?.map((x) => (x.id === demandaId ? { ...x, status: feita ? 'feita' : 'a_fazer', concluida_em: feita ? dia : null } : x)),
+      )
+      return { antes }
+    },
+    onError: (_e, _v, ctx) => ctx?.antes && qc.setQueryData(['demandas'], ctx.antes),
+    onSettled: (_d, _e, { demandaId }) => {
+      qc.invalidateQueries({ queryKey: ['demandas'] })
+      qc.invalidateQueries({ queryKey: ['notas', demandaId] })
+    },
+  })
+}
+
+/* ---------------- Ata das demandas ---------------- */
+export function useNotas(demandaId: string | undefined) {
+  return useQuery({
+    queryKey: ['notas', demandaId],
+    enabled: !!demandaId,
+    queryFn: () => ok<DemandaNota[]>(supabase.from('demanda_notas').select('*').eq('demanda_id', demandaId!).order('created_at')),
+  })
+}
+
+export function useSalvarNota() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (n: Partial<DemandaNota> & { demanda_id: string }) => {
+      const { id, ...dados } = n
+      const q = id
+        ? supabase.from('demanda_notas').update({ texto: dados.texto }).eq('id', id).select().single()
+        : supabase.from('demanda_notas').insert({ demanda_id: dados.demanda_id, texto: dados.texto, encontro_id: dados.encontro_id ?? null }).select().single()
+      return ok<DemandaNota>(q)
+    },
+    onSuccess: (n) => qc.invalidateQueries({ queryKey: ['notas', n.demanda_id] }),
+  })
+}
+
+export function useExcluirNota() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (n: DemandaNota) => {
+      await ok(supabase.from('demanda_notas').delete().eq('id', n.id))
+      return n
+    },
+    onSuccess: (n) => qc.invalidateQueries({ queryKey: ['notas', n.demanda_id] }),
   })
 }
 

@@ -8,6 +8,7 @@ import { AjustesPage } from './features/config/AjustesPage'
 import { CapturaPage } from './features/conteudo/CapturaRapida'
 import { ConteudoPage } from './features/conteudo/ConteudoPage'
 import { ConteudoDetalhePage } from './features/conteudo/ConteudoDetalhePage'
+import { DemandaDetalhePage } from './features/demandas/DemandaDetalhePage'
 import { DemandasPage } from './features/demandas/DemandasPage'
 import { InicioPage } from './features/inicio/InicioPage'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -38,6 +39,7 @@ function SoMembros() {
         <Route path="agenda" element={<Suspense fallback={null}><AgendaPage /></Suspense>} />
         <Route path="agenda/:id" element={<EncontroPage />} />
         <Route path="demandas" element={<DemandasPage />} />
+        <Route path="demandas/:id" element={<DemandaDetalhePage />} />
         <Route path="conteudo" element={<ConteudoPage />} />
         <Route path="conteudo/:id" element={<ConteudoDetalhePage />} />
         <Route path="captura" element={<CapturaPage />} />

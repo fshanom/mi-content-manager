@@ -2,12 +2,12 @@ import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSe
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import clsx from 'clsx'
-import { ArrowLeft, Check, GripVertical, MapPin, Pencil, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, GripVertical, MapPin, Pencil, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar, Botao, Chip, Modal, Vazio } from '../../components/ui'
 import { FORMATOS, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
-import { useConteudos, useDemandas, useEncontros, useMembros, useSalvarConteudo } from '../../lib/dados'
+import { useConteudos, useDemandas, useEncontros, useMarcarDemandaNoEncontro, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
 import { CardDemanda } from '../demandas/DemandasPage'
@@ -23,13 +23,44 @@ export function EncontroPage() {
   const { data: membros = [] } = useMembros()
   const [editando, setEditando] = useState(false)
   const [demandaAberta, setDemandaAberta] = useState<Partial<Demanda> | null>(null)
+  const [verOutras, setVerOutras] = useState(false)
+  const marcar = useMarcarDemandaNoEncontro()
+  const navegar = useNavigate()
   const e = encontros.find((x) => x.id === id)
 
   if (isLoading) return null
   if (!e) return <Vazio>Esse encontro não existe mais.</Vazio>
 
   const tipo = TIPOS_ENCONTRO[e.tipo]
+  const dia = fmt(e.inicio, 'yyyy-MM-dd')
   const ligadas = demandas.filter((d) => d.encontro_id === e.id)
+  const concluidasNoDia = demandas.filter((d) => d.encontro_id !== e.id && d.status === 'feita' && d.concluida_em === dia)
+  const outrasAbertas = demandas
+    .filter((d) => d.encontro_id !== e.id && d.status !== 'feita')
+    .sort((a, b) => (a.prazo ?? '9999').localeCompare(b.prazo ?? '9999'))
+
+  /** Card da demanda com o check de "feita" na frente. Tocar no card abre a demanda (com a ata). */
+  const linhaComCheck = (d: Demanda) => {
+    const feita = d.status === 'feita'
+    return (
+      <div key={d.id} className="flex items-stretch gap-2">
+        <button
+          onClick={() => marcar.mutate({ demandaId: d.id, encontroId: e.id, feita: !feita, dia })}
+          aria-pressed={feita}
+          aria-label={feita ? `Desmarcar "${d.titulo}"` : `Marcar "${d.titulo}" como feita`}
+          className={clsx(
+            'flex w-11 shrink-0 items-center justify-center rounded-[var(--radius-card)] border transition',
+            feita ? 'border-diagnostico bg-diagnostico text-funeral' : 'border-white/10 text-transparent hover:border-white/30 hover:text-cinza-escuro',
+          )}
+        >
+          <Check size={18} strokeWidth={2.5} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <CardDemanda d={d} membro={membros.find((m) => m.id === d.responsavel_id)} aoAbrir={() => navegar(`/demandas/${d.id}?encontro=${e.id}`)} />
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -61,18 +92,40 @@ export function EncontroPage() {
       <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
         {e.tipo === 'gravacao' ? <RoteiroGravacao encontroId={e.id} /> : <div className="hidden lg:block" />}
 
-        <section className={clsx(e.tipo !== 'gravacao' && 'lg:col-start-1 lg:row-start-1')}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="rotulo">Demandas pra esse dia</h2>
-            <Botao variante="fantasma" onClick={() => setDemandaAberta({ encontro_id: e.id, prazo: e.inicio.slice(0, 10) })}>
-              <Plus size={14} /> Demanda
-            </Botao>
+        <section className={clsx('flex flex-col gap-6', e.tipo !== 'gravacao' && 'lg:col-start-1 lg:row-start-1')}>
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="rotulo">Demandas pra esse dia</h2>
+              <Botao variante="fantasma" onClick={() => setDemandaAberta({ encontro_id: e.id, prazo: dia })}>
+                <Plus size={14} /> Demanda
+              </Botao>
+            </div>
+            <div className="flex flex-col gap-2">
+              {ligadas.length ? ligadas.map(linhaComCheck) : <Vazio>Nada ligado a esse encontro.</Vazio>}
+            </div>
           </div>
-          <div className="flex flex-col gap-2">
-            {ligadas.length ? (
-              ligadas.map((d) => <CardDemanda key={d.id} d={d} membro={membros.find((m) => m.id === d.responsavel_id)} aoAbrir={() => setDemandaAberta(d)} />)
-            ) : (
-              <Vazio>Nada pendente pra esse encontro.</Vazio>
+
+          {concluidasNoDia.length > 0 && (
+            <div>
+              <h2 className="rotulo mb-3">Concluídas nesse dia</h2>
+              <div className="flex flex-col gap-2">
+                {concluidasNoDia.map(linhaComCheck)}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <button
+              onClick={() => setVerOutras((v) => !v)}
+              aria-expanded={verOutras}
+              className="rotulo mb-3 flex items-center gap-1.5 hover:!text-diagnostico"
+            >
+              <ChevronDown size={14} className={clsx('transition', !verOutras && '-rotate-90')} /> Outras em aberto ({outrasAbertas.length})
+            </button>
+            {verOutras && (
+              <div className="flex flex-col gap-2">
+                {outrasAbertas.length ? outrasAbertas.map(linhaComCheck) : <Vazio>Tudo em dia.</Vazio>}
+              </div>
             )}
           </div>
         </section>

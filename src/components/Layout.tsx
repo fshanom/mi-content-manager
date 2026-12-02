@@ -54,7 +54,7 @@ export function Layout() {
         </NavLink>
       </aside>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 sm:pb-10 sm:pt-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-[calc(9.5rem+env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-8 sm:pb-10 sm:pt-8">
         <Outlet />
       </main>
 

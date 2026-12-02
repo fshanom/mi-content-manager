@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { CalendarClock, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
 import { Kanban } from '../../components/kanban/Kanban'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
@@ -17,6 +18,8 @@ export function DemandasPage() {
   const { data: demandas = [], isLoading } = useDemandas()
   const { data: membros = [] } = useMembros()
   const salvar = useSalvarDemanda()
+  const navegar = useNavigate()
+  const abrir = (d: Demanda) => navegar(`/demandas/${d.id}`)
   const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-demandas') as Visao) || 'kanban')
   const [editando, setEditando] = useState<Partial<Demanda> | null>(null)
   const [filtro, setFiltro] = useState<{ resp: string; prio: Prioridade | ''; status: StatusDemanda | ''; busca: string }>({ resp: '', prio: '', status: '', busca: '' })
@@ -68,7 +71,7 @@ export function DemandasPage() {
           itens={filtradas}
           colunaDe={(d) => d.status}
           aoMover={(id, status, ordem) => salvar.mutate({ id, status, ordem })}
-          renderCard={(d) => <CardDemanda d={d} membro={membro(d.responsavel_id)} aoAbrir={() => setEditando(d)} />}
+          renderCard={(d) => <CardDemanda d={d} membro={membro(d.responsavel_id)} aoAbrir={() => abrir(d)} />}
           rodapeColuna={(status) => (
             <button onClick={() => setEditando({ status })} className="flex items-center gap-1 rounded-xl px-2 py-1.5 text-xs text-cinza-escuro hover:text-diagnostico">
               <Plus size={14} /> Adicionar
@@ -76,7 +79,7 @@ export function DemandasPage() {
           )}
         />
       ) : (
-        <ListaDemandas demandas={filtradas} membro={membro} aoAbrir={setEditando} />
+        <ListaDemandas demandas={filtradas} membro={membro} aoAbrir={abrir} />
       )}
 
       <DemandaForm demanda={editando} aberto={editando !== null} aoFechar={() => setEditando(null)} />
@@ -98,10 +101,14 @@ export function CardDemanda({ d, membro, aoAbrir }: { d: Demanda; membro?: Membr
       <p className={clsx('text-sm leading-snug', d.status === 'feita' && 'line-through decoration-cinza-escuro')}>{d.titulo}</p>
       <div className="mt-3 flex items-center gap-2">
         {d.prioridade === 'alta' && <Chip className="!border-diagnostico/40 !text-diagnostico">Alta</Chip>}
-        {p && (
-          <Chip className={clsx(p.atrasada && '!border-[#d8a59a]/50 !text-[#d8a59a]', p.hoje && '!text-diagnostico')}>
-            <CalendarClock size={11} /> {p.texto}
-          </Chip>
+        {d.status === 'feita' && d.concluida_em ? (
+          <Chip>Feita em {fmt(dataLocal(d.concluida_em), 'dd/MM')}</Chip>
+        ) : (
+          p && (
+            <Chip className={clsx(p.atrasada && '!border-[#d8a59a]/50 !text-[#d8a59a]', p.hoje && '!text-diagnostico')}>
+              <CalendarClock size={11} /> {p.texto}
+            </Chip>
+          )
         )}
         <span className="ml-auto">
           <Avatar membro={membro} />
