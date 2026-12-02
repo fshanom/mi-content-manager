@@ -1,0 +1,177 @@
+import clsx from 'clsx'
+import { Clapperboard, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Cabecalho } from '../../components/Layout'
+import { Kanban } from '../../components/kanban/Kanban'
+import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
+import { Alternador, Avatar, Botao, Chip, Selecao, Vazio } from '../../components/ui'
+import { FORMATOS, REDES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
+import { useConteudos, useEncontros, useMembros, useSalvarConteudo } from '../../lib/dados'
+import { dataLocal, fmt } from '../../lib/datas'
+import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo } from '../../lib/tipos'
+import { CapturaRapida } from './CapturaRapida'
+import { IconePlataforma, MiniaturasReferencias } from './Referencias'
+
+type Visao = 'kanban' | 'lista'
+const COLUNAS = STATUS_CONTEUDO.filter((s) => s.id !== 'descartada')
+
+export function ConteudoPage() {
+  const { data: conteudos = [], isLoading } = useConteudos()
+  const { data: membros = [] } = useMembros()
+  const { data: encontros = [] } = useEncontros()
+  const salvar = useSalvarConteudo()
+  const navegar = useNavigate()
+  const [capturando, setCapturando] = useState(false)
+  const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-conteudo') as Visao) || 'kanban')
+  const [filtro, setFiltro] = useState<{ formato: FormatoConteudo | ''; rede: Rede | ''; status: StatusConteudo | ''; resp: string; busca: string }>({
+    formato: '',
+    rede: '',
+    status: '',
+    resp: '',
+    busca: '',
+  })
+
+  const mudarVisao = (v: Visao) => {
+    setVisao(v)
+    localStorage.setItem('visao-conteudo', v)
+  }
+
+  const filtrados = useMemo(
+    () =>
+      conteudos.filter(
+        (c) =>
+          (!filtro.formato || c.formato === filtro.formato) &&
+          (!filtro.rede || c.redes.includes(filtro.rede)) &&
+          (!filtro.status || c.status === filtro.status) &&
+          (!filtro.resp || c.responsavel_id === filtro.resp) &&
+          (!filtro.busca || `${c.titulo} ${c.descricao ?? ''}`.toLowerCase().includes(filtro.busca.toLowerCase())),
+      ),
+    [conteudos, filtro],
+  )
+
+  const membro = (id: string | null) => membros.find((m) => m.id === id)
+  const encontro = (id: string | null) => encontros.find((e) => e.id === id)
+
+  return (
+    <>
+      <Cabecalho
+        subtitulo="Ideias, gravações e publicações"
+        titulo={<TituloMisturado {...TITULOS.conteudo} className="text-5xl sm:text-6xl" />}
+        acoes={
+          <>
+            <Alternador opcoes={[{ id: 'kanban', rotulo: 'Pipeline' }, { id: 'lista', rotulo: 'Lista' }]} valor={visao} aoMudar={mudarVisao} />
+            <Botao onClick={() => setCapturando(true)}>
+              <Plus size={14} /> Ideia
+            </Botao>
+          </>
+        }
+      />
+
+      <div className="mb-5 flex flex-wrap gap-2">
+        <input placeholder="Buscar…" value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value })} className="campo !w-44" />
+        <Selecao className="!w-auto" valor={filtro.formato} aoMudar={(v) => setFiltro({ ...filtro, formato: v })} opcoes={FORMATOS} vazio="Todo formato" />
+        <Selecao className="!w-auto" valor={filtro.rede} aoMudar={(v) => setFiltro({ ...filtro, rede: v })} opcoes={REDES} vazio="Toda rede" />
+        <Selecao className="!w-auto" valor={filtro.resp} aoMudar={(v) => setFiltro({ ...filtro, resp: v })} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Todo mundo" />
+        {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
+      </div>
+
+      {isLoading ? null : visao === 'kanban' ? (
+        <Kanban
+          colunas={COLUNAS}
+          itens={filtrados}
+          colunaDe={(c) => c.status}
+          aoMover={(id, status, ordem) => salvar.mutate({ id, status, ordem })}
+          renderCard={(c) => <CardConteudo c={c} membro={membro(c.responsavel_id)} encontro={encontro(c.encontro_id)} aoAbrir={() => navegar(`/conteudo/${c.id}`)} />}
+        />
+      ) : (
+        <ListaConteudos conteudos={filtrados} membro={membro} encontro={encontro} aoAbrir={(c) => navegar(`/conteudo/${c.id}`)} />
+      )}
+
+      <CapturaRapida aberto={capturando} aoFechar={() => setCapturando(false)} />
+    </>
+  )
+}
+
+export function CardConteudo({ c, membro, encontro, aoAbrir }: { c: Conteudo; membro?: Membro; encontro?: Encontro; aoAbrir: () => void }) {
+  return (
+    <article onClick={aoAbrir} className="card cursor-pointer p-3 transition hover:border-white/15">
+      <div className="flex gap-3">
+        <p className="min-w-0 flex-1 text-sm leading-snug">{c.titulo}</p>
+        <MiniaturasReferencias refs={c.referencias ?? []} max={2} />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Chip>{rotuloDe(FORMATOS, c.formato)}</Chip>
+        {c.redes.map((r) => (
+          <span key={r} className="text-cinza-escuro">
+            <IconePlataforma p={r} size={12} />
+          </span>
+        ))}
+        {encontro && (
+          <Chip className="!border-anedonia/60 !text-diagnostico">
+            <Clapperboard size={10} /> {fmt(encontro.inicio, 'dd/MM')}
+          </Chip>
+        )}
+        {c.data_publicacao && <Chip>↗ {fmt(dataLocal(c.data_publicacao), 'dd/MM')}</Chip>}
+        <span className="ml-auto">
+          <Avatar membro={membro} />
+        </span>
+      </div>
+    </article>
+  )
+}
+
+function ListaConteudos({
+  conteudos,
+  membro,
+  encontro,
+  aoAbrir,
+}: {
+  conteudos: Conteudo[]
+  membro: (id: string | null) => Membro | undefined
+  encontro: (id: string | null) => Encontro | undefined
+  aoAbrir: (c: Conteudo) => void
+}) {
+  if (!conteudos.length) return <Vazio>Nenhuma ideia ainda. Cola um link aí.</Vazio>
+  const peso = Object.fromEntries(STATUS_CONTEUDO.map((s, i) => [s.id, i]))
+  const ordenados = [...conteudos].sort((a, b) => peso[a.status] - peso[b.status] || b.created_at.localeCompare(a.created_at))
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full min-w-[720px] text-sm">
+        <thead className="border-b border-white/5">
+          <tr>
+            {['Conteúdo', 'Status', 'Formato', 'Redes', 'Gravação', 'Publicação', 'Quem'].map((h) => (
+              <th key={h} className="rotulo px-3 py-2 text-left">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ordenados.map((c) => {
+            const e = encontro(c.encontro_id)
+            const m = membro(c.responsavel_id)
+            return (
+              <tr key={c.id} onClick={() => aoAbrir(c)} className={clsx('cursor-pointer border-b border-white/5 last:border-0 hover:bg-white/[0.03]', c.status === 'descartada' && 'opacity-50')}>
+                <td className="px-3 py-3">
+                  <span className="flex items-center gap-3">
+                    <MiniaturasReferencias refs={c.referencias ?? []} max={1} />
+                    {c.titulo}
+                  </span>
+                </td>
+                <td className="px-3 py-3"><Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip></td>
+                <td className="px-3 py-3 text-cinza-claro">{rotuloDe(FORMATOS, c.formato)}</td>
+                <td className="px-3 py-3">
+                  <span className="flex gap-1.5 text-cinza-claro">{c.redes.map((r) => <IconePlataforma key={r} p={r} />)}</span>
+                </td>
+                <td className="px-3 py-3 text-cinza-claro">{e ? fmt(e.inicio, 'dd/MM') : '—'}</td>
+                <td className="px-3 py-3 text-cinza-claro">{c.data_publicacao ? fmt(dataLocal(c.data_publicacao), 'dd/MM') : '—'}</td>
+                <td className="px-3 py-3"><Avatar membro={m} /></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}

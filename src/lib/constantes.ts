@@ -1,0 +1,69 @@
+import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusDemanda, TipoEncontro } from './tipos'
+
+export const TIPOS_ENCONTRO: Record<TipoEncontro, { rotulo: string; cor: string; texto: string }> = {
+  ensaio: { rotulo: 'Ensaio', cor: '#e8e3d1', texto: '#111314' },
+  show: { rotulo: 'Show', cor: '#a9a69d', texto: '#111314' },
+  reuniao: { rotulo: 'Reunião', cor: '#6f6c64', texto: '#e8e3d1' },
+  gravacao: { rotulo: 'Gravação', cor: '#5d7093', texto: '#e8e3d1' },
+  outro: { rotulo: 'Outro', cor: '#24282a', texto: '#e8e3d1' },
+}
+
+export const STATUS_DEMANDA: { id: StatusDemanda; rotulo: string }[] = [
+  { id: 'a_fazer', rotulo: 'A fazer' },
+  { id: 'fazendo', rotulo: 'Fazendo' },
+  { id: 'bloqueada', rotulo: 'Travada' },
+  { id: 'feita', rotulo: 'Feita' },
+]
+
+export const PRIORIDADES: { id: Prioridade; rotulo: string }[] = [
+  { id: 'alta', rotulo: 'Alta' },
+  { id: 'media', rotulo: 'Média' },
+  { id: 'baixa', rotulo: 'Baixa' },
+]
+
+export const STATUS_CONTEUDO: { id: StatusConteudo; rotulo: string }[] = [
+  { id: 'ideia', rotulo: 'Ideia' },
+  { id: 'aprovada', rotulo: 'Aprovada' },
+  { id: 'agendada', rotulo: 'Agendada' },
+  { id: 'gravada', rotulo: 'Gravada' },
+  { id: 'em_edicao', rotulo: 'Em edição' },
+  { id: 'publicada', rotulo: 'Publicada' },
+  { id: 'descartada', rotulo: 'Descartada' },
+]
+
+export const FORMATOS: { id: FormatoConteudo; rotulo: string }[] = [
+  { id: 'reels', rotulo: 'Reels' },
+  { id: 'tiktok', rotulo: 'TikTok' },
+  { id: 'carrossel', rotulo: 'Carrossel' },
+  { id: 'story', rotulo: 'Story' },
+  { id: 'post', rotulo: 'Post' },
+  { id: 'youtube', rotulo: 'YouTube' },
+  { id: 'outro', rotulo: 'Outro' },
+]
+
+export const REDES: { id: Rede; rotulo: string }[] = [
+  { id: 'instagram', rotulo: 'Instagram' },
+  { id: 'tiktok', rotulo: 'TikTok' },
+  { id: 'youtube', rotulo: 'YouTube' },
+]
+
+export const rotuloDe = <T extends string>(lista: { id: T; rotulo: string }[], id: T) =>
+  lista.find((x) => x.id === id)?.rotulo ?? id
+
+export function detectarPlataforma(url: string): Plataforma {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '')
+    if (host.endsWith('instagram.com')) return 'instagram'
+    if (host.endsWith('tiktok.com')) return 'tiktok'
+    if (host.endsWith('youtube.com') || host === 'youtu.be') return 'youtube'
+  } catch {
+    /* url inválida */
+  }
+  return 'outro'
+}
+
+/** Procura a primeira URL dentro de um texto (útil no compartilhamento do Android). */
+export function extrairUrl(texto: string | null | undefined): string | null {
+  const m = texto?.match(/https?:\/\/[^\s]+/)
+  return m ? m[0] : null
+}

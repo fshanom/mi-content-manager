@@ -1,0 +1,28 @@
+-- Dados de exemplo para desenvolvimento local.
+-- Em produção, cadastre os e-mails reais dos três integrantes na tabela membros.
+insert into membros (nome, apelido, email, cor) values
+  ('Filipe Shanom', 'Filipe', 'filipe@exemplo.com', '#E8E3D1'),
+  ('Gabriel Shanom', 'Gabriel', 'gabriel@exemplo.com', '#A9A69D'),
+  ('Marcus Filipe Andrade', 'Marcus', 'marcus@exemplo.com', '#5D7093');
+
+with m as (select id, apelido from membros)
+insert into encontros (titulo, tipo, inicio, fim, local, notas, criado_por) values
+  ('Ensaio semanal', 'ensaio', ((current_date + 2) + time '19:00') at time zone 'America/Sao_Paulo', ((current_date + 2) + time '22:00') at time zone 'America/Sao_Paulo', 'Estúdio', 'Passar o set inteiro.', (select id from m where apelido = 'Filipe')),
+  ('Dia de gravação: bastidores', 'gravacao', ((current_date + 5) + time '14:00') at time zone 'America/Sao_Paulo', ((current_date + 5) + time '18:00') at time zone 'America/Sao_Paulo', 'Casa do Gabriel', 'Levar tripé e luz.', (select id from m where apelido = 'Gabriel')),
+  ('Reunião de planejamento', 'reuniao', ((current_date + 8) + time '20:00') at time zone 'America/Sao_Paulo', null, 'Online', null, (select id from m where apelido = 'Filipe'));
+
+with m as (select id, apelido from membros)
+insert into demandas (titulo, status, prioridade, responsavel_id, prazo) values
+  ('Confirmar a função do Marcus na legenda do carrossel', 'a_fazer', 'alta', (select id from m where apelido = 'Filipe'), current_date + 1),
+  ('Revisar o set do próximo show', 'fazendo', 'media', (select id from m where apelido = 'Gabriel'), current_date + 4),
+  ('Atualizar o link da bio', 'feita', 'baixa', (select id from m where apelido = 'Marcus'), current_date - 2),
+  ('Orçar a luz para as gravações', 'a_fazer', 'media', (select id from m where apelido = 'Marcus'), current_date - 1);
+
+insert into conteudos (titulo, descricao, formato, redes, status) values
+  ('Como nasceu "O Que Posso Fazer?"', 'Gabriel conta de onde veio a letra. Tom investigativo.', 'reels', '{instagram,tiktok}', 'aprovada'),
+  ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'tiktok', '{tiktok,instagram}', 'ideia'),
+  ('Perguntas demais', 'Cada um responde uma pergunta difícil em uma frase.', 'reels', '{instagram}', 'ideia');
+
+insert into referencias (conteudo_id, url, plataforma, nota)
+select id, 'https://www.instagram.com/reel/exemplo/', 'instagram', 'Gostei do enquadramento fechado.'
+from conteudos where titulo = 'Bateria em 15 segundos';
