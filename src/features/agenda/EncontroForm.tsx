@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Botao, Campo, Modal } from '../../components/ui'
+import { Botao, Campo, GrupoCampo, Modal } from '../../components/ui'
 import { TIPOS_ENCONTRO } from '../../lib/constantes'
 import { useExcluirEncontro, useSalvarEncontro } from '../../lib/dados'
 import { deInputDataHora, paraInputDataHora } from '../../lib/datas'
@@ -71,7 +71,7 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
         <Campo rotulo="Título" className="col-span-2">
           <input autoFocus required className="campo" value={e.titulo ?? ''} onChange={(x) => set('titulo', x.target.value)} placeholder="Ensaio, gravação de bastidores…" />
         </Campo>
-        <Campo rotulo="Tipo" className="col-span-2">
+        <GrupoCampo rotulo="Tipo" className="col-span-2">
           <div className="flex flex-wrap gap-2">
             {TIPOS.map((t) => (
               <button
@@ -89,7 +89,7 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
               </button>
             ))}
           </div>
-        </Campo>
+        </GrupoCampo>
         <Campo rotulo="Começa">
           <input type="datetime-local" required className="campo" value={paraInputDataHora(e.inicio)} onChange={(x) => set('inicio', deInputDataHora(x.target.value))} />
         </Campo>

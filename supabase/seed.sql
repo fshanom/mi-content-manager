@@ -19,9 +19,9 @@ insert into demandas (titulo, status, prioridade, responsavel_id, prazo) values
   ('Orçar a luz para as gravações', 'a_fazer', 'media', (select id from m where apelido = 'Marcus'), current_date - 1);
 
 insert into conteudos (titulo, descricao, formato, redes, status) values
-  ('Como nasceu "O Que Posso Fazer?"', 'Gabriel conta de onde veio a letra. Tom investigativo.', 'reels', '{instagram,tiktok}', 'aprovada'),
-  ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'tiktok', '{tiktok,instagram}', 'ideia'),
-  ('Perguntas demais', 'Cada um responde uma pergunta difícil em uma frase.', 'reels', '{instagram}', 'ideia');
+  ('Como nasceu "O Que Posso Fazer?"', 'Gabriel conta de onde veio a letra. Tom investigativo.', 'video_curto', '{instagram,tiktok}', 'aprovada'),
+  ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'video_curto', '{tiktok,instagram}', 'ideia'),
+  ('Perguntas demais', 'Cada um responde uma pergunta difícil em uma frase.', 'video_curto', '{instagram}', 'ideia');
 
 insert into referencias (conteudo_id, url, plataforma, nota)
 select id, 'https://www.instagram.com/reel/exemplo/', 'instagram', 'Gostei do enquadramento fechado.'

@@ -49,7 +49,7 @@ ok(!cfg?.length, 'tabela config fica fechada para o front')
 // 2. Fluxo de conteúdo: ideia -> roteiro (agendada) -> gravada; sair do roteiro volta a aprovada
 const { data: grav } = await filipe.from('encontros').insert({ titulo: 'Teste gravação', tipo: 'gravacao', inicio: new Date(Date.now() + 86400000).toISOString() }).select().single()
 ok(grav?.criado_por, 'criado_por preenchido automaticamente')
-const { data: ideia } = await filipe.from('conteudos').insert({ titulo: 'Teste ideia', formato: 'tiktok', redes: ['tiktok'] }).select().single()
+const { data: ideia } = await filipe.from('conteudos').insert({ titulo: 'Teste ideia', formato: 'video_curto', redes: ['tiktok', 'instagram'] }).select().single()
 ok(ideia?.status === 'ideia', 'ideia nasce como "ideia"')
 const { data: ag } = await filipe.from('conteudos').update({ encontro_id: grav.id, ordem_gravacao: 1 }).eq('id', ideia.id).select().single()
 ok(ag?.status === 'agendada', `ao entrar no roteiro vira "agendada" (${ag?.status})`)

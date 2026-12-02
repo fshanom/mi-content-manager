@@ -1,7 +1,7 @@
 export type TipoEncontro = 'ensaio' | 'show' | 'reuniao' | 'gravacao' | 'outro'
 export type StatusDemanda = 'a_fazer' | 'fazendo' | 'bloqueada' | 'feita'
 export type Prioridade = 'baixa' | 'media' | 'alta'
-export type FormatoConteudo = 'reels' | 'tiktok' | 'carrossel' | 'story' | 'post' | 'youtube' | 'outro'
+export type FormatoConteudo = 'video_curto' | 'video_longo' | 'carrossel' | 'foto' | 'story' | 'outro'
 export type StatusConteudo = 'ideia' | 'aprovada' | 'agendada' | 'gravada' | 'em_edicao' | 'publicada' | 'descartada'
 export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
 export type Rede = 'instagram' | 'tiktok' | 'youtube'

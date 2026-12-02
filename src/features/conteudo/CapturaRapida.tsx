@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Botao, Campo, Modal } from '../../components/ui'
-import { FORMATOS, detectarPlataforma, extrairUrl } from '../../lib/constantes'
+import { Botao, Campo, GrupoCampo, Modal } from '../../components/ui'
+import { FORMATOS, REDES, detectarPlataforma, extrairUrl } from '../../lib/constantes'
 import { useSalvarConteudo, useSalvarReferencia } from '../../lib/dados'
 import type { FormatoConteudo, Rede } from '../../lib/tipos'
 import { IconePlataforma, criarReferencia } from './Referencias'
@@ -10,7 +10,8 @@ import { IconePlataforma, criarReferencia } from './Referencias'
 export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; aoFechar: () => void; inicial?: { url?: string; titulo?: string } }) {
   const [titulo, setTitulo] = useState('')
   const [url, setUrl] = useState('')
-  const [formato, setFormato] = useState<FormatoConteudo>('reels')
+  const [formato, setFormato] = useState<FormatoConteudo>('video_curto')
+  const [redes, setRedes] = useState<Rede[]>(['instagram', 'tiktok'])
   const [salvando, setSalvando] = useState(false)
   const salvarConteudo = useSalvarConteudo()
   const salvarRef = useSalvarReferencia()
@@ -20,6 +21,8 @@ export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; 
     if (aberto) {
       setUrl(inicial?.url ?? '')
       setTitulo(inicial?.titulo ?? '')
+      setFormato('video_curto')
+      setRedes(['instagram', 'tiktok'])
     }
   }, [aberto, inicial?.url, inicial?.titulo])
 
@@ -29,7 +32,6 @@ export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; 
     if (!titulo.trim() && !url.trim()) return
     setSalvando(true)
     try {
-      const redes: Rede[] = formato === 'tiktok' ? ['tiktok', 'instagram'] : formato === 'youtube' ? ['youtube'] : ['instagram']
       const c = await salvarConteudo.mutateAsync({ titulo: titulo.trim() || 'Ideia sem título', formato, redes, status: 'ideia' })
       if (url.trim()) await criarReferencia(salvarRef.mutateAsync, c.id, url.trim())
       aoFechar()
@@ -75,12 +77,13 @@ export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; 
         <Campo rotulo="A ideia, em uma linha">
           <input placeholder="Ex.: bastidor do ensaio em 15s" value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
         </Campo>
-        <Campo rotulo="Formato">
+        <GrupoCampo rotulo="Formato (o que é)">
           <div className="flex flex-wrap gap-2">
-            {FORMATOS.filter((f) => f.id !== 'outro').map((f) => (
+            {FORMATOS.map((f) => (
               <button
                 type="button"
                 key={f.id}
+                aria-pressed={formato === f.id}
                 onClick={() => setFormato(f.id)}
                 className={
                   'rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ' +
@@ -91,7 +94,29 @@ export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; 
               </button>
             ))}
           </div>
-        </Campo>
+        </GrupoCampo>
+        <GrupoCampo rotulo="Onde vai sair">
+          <div className="flex flex-wrap gap-2">
+            {REDES.map((r) => {
+              const marcada = redes.includes(r.id)
+              return (
+                <button
+                  type="button"
+                  key={r.id}
+                  aria-pressed={marcada}
+                  // pelo menos uma rede fica marcada
+                  onClick={() => setRedes((x) => (marcada ? (x.length > 1 ? x.filter((y) => y !== r.id) : x) : [...x, r.id]))}
+                  className={
+                    'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] ' +
+                    (marcada ? 'border-diagnostico bg-diagnostico text-funeral' : 'border-white/10 text-cinza-claro')
+                  }
+                >
+                  <IconePlataforma p={r.id} size={12} /> {r.rotulo}
+                </button>
+              )
+            })}
+          </div>
+        </GrupoCampo>
         <button type="submit" hidden />
       </form>
     </Modal>

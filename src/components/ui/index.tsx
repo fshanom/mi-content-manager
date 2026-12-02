@@ -35,6 +35,18 @@ export function Campo({ rotulo, children, className }: { rotulo: string; childre
   )
 }
 
+/** Como o Campo, mas para grupos de botões (um <label> com vários botões confunde clique e leitor de tela). */
+export function GrupoCampo({ rotulo, children, className }: { rotulo: string; children: ReactNode; className?: string }) {
+  return (
+    <div role="group" aria-label={rotulo} className={clsx('flex flex-col gap-1.5', className)}>
+      <span className="rotulo" aria-hidden>
+        {rotulo}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 /* ---------- Chip ---------- */
 export function Chip({ children, className, style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
   return (

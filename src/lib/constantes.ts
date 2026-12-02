@@ -32,12 +32,11 @@ export const STATUS_CONTEUDO: { id: StatusConteudo; rotulo: string }[] = [
 ]
 
 export const FORMATOS: { id: FormatoConteudo; rotulo: string }[] = [
-  { id: 'reels', rotulo: 'Reels' },
-  { id: 'tiktok', rotulo: 'TikTok' },
+  { id: 'video_curto', rotulo: 'Vídeo curto' },
+  { id: 'video_longo', rotulo: 'Vídeo longo' },
   { id: 'carrossel', rotulo: 'Carrossel' },
+  { id: 'foto', rotulo: 'Foto' },
   { id: 'story', rotulo: 'Story' },
-  { id: 'post', rotulo: 'Post' },
-  { id: 'youtube', rotulo: 'YouTube' },
   { id: 'outro', rotulo: 'Outro' },
 ]
 

@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
+import { Botao, Campo, GrupoCampo, Selecao, Vazio } from '../../components/ui'
 import { FORMATOS, REDES, STATUS_CONTEUDO } from '../../lib/constantes'
 import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
@@ -39,7 +39,8 @@ export function ConteudoDetalhePage() {
     setC({ ...c, [k]: v })
     setSalvo(false)
   }
-  const alternarRede = (r: Rede) => set('redes', c.redes.includes(r) ? c.redes.filter((x) => x !== r) : [...c.redes, r])
+  // pelo menos uma rede fica marcada
+  const alternarRede = (r: Rede) => set('redes', c.redes.includes(r) ? (c.redes.length > 1 ? c.redes.filter((x) => x !== r) : c.redes) : [...c.redes, r])
 
   const gravacoes = encontros.filter((e) => e.tipo === 'gravacao' && (new Date(e.inicio) >= new Date(Date.now() - 86400000) || e.id === c.encontro_id))
 
@@ -109,10 +110,10 @@ export function ConteudoDetalhePage() {
 
         <aside className="flex flex-col gap-4">
           <div className="card flex flex-col gap-4 p-4">
-            <Campo rotulo="Formato">
+            <Campo rotulo="Formato (o que é)">
               <Selecao valor={c.formato} aoMudar={(v) => v && set('formato', v)} opcoes={FORMATOS} />
             </Campo>
-            <Campo rotulo="Redes">
+            <GrupoCampo rotulo="Onde vai sair">
               <div className="flex gap-2">
                 {REDES.map((r) => (
                   <button
@@ -128,7 +129,7 @@ export function ConteudoDetalhePage() {
                   </button>
                 ))}
               </div>
-            </Campo>
+            </GrupoCampo>
             <Campo rotulo="Quem puxa">
               <Selecao valor={c.responsavel_id ?? ''} aoMudar={(v) => set('responsavel_id', v || null)} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Ninguém ainda" />
             </Campo>
