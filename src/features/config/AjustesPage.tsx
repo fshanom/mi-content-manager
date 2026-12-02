@@ -3,12 +3,48 @@ import { useState } from 'react'
 import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Avatar, Botao, Campo } from '../../components/ui'
-import { useEuMembro, useGerarTokenCaptura, useIcsToken, useTokenCaptura } from '../../lib/dados'
+import { REDES } from '../../lib/constantes'
+import { useEuMembro, useGerarTokenCaptura, useIcsToken, useMetas, useSalvarMeta, useTokenCaptura } from '../../lib/dados'
+import { IconePlataforma } from '../conteudo/Referencias'
 import { supabase } from '../../lib/supabase'
 import { FormNovaSenha } from '../auth/Login'
 import { useQueryClient } from '@tanstack/react-query'
 
 const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
+
+/** Metas de posts por semana em cada rede (valem pra banda toda). */
+function MetasConteudo() {
+  const { data: metas = [] } = useMetas()
+  const salvar = useSalvarMeta()
+  return (
+    <section className="card flex flex-col gap-3 p-5">
+      <h2 className="rotulo">Metas de posts</h2>
+      <p className="text-sm text-cinza-claro">Quantos posts por semana a gente quer em cada rede. Vale pra banda toda e aparece no Cronograma e no Início.</p>
+      <div className="flex flex-col gap-2">
+        {REDES.map((r) => {
+          const atual = metas.find((m) => m.rede === r.id)?.por_semana ?? 1
+          return (
+            <div key={r.id} className="flex items-center gap-3">
+              <span className="flex w-28 items-center gap-2 text-sm">
+                <IconePlataforma p={r.id} size={14} /> {r.rotulo}
+              </span>
+              <div className="flex items-center gap-1" role="group" aria-label={`Meta do ${r.rotulo}`}>
+                <Botao variante="secundario" aria-label={`Menos no ${r.rotulo}`} disabled={atual <= 0 || salvar.isPending} onClick={() => salvar.mutate({ rede: r.id, por_semana: atual - 1 })}>
+                  −
+                </Botao>
+                <span className="w-8 text-center text-lg font-bold" aria-live="polite">{atual}</span>
+                <Botao variante="secundario" aria-label={`Mais no ${r.rotulo}`} disabled={atual >= 14 || salvar.isPending} onClick={() => salvar.mutate({ rede: r.id, por_semana: atual + 1 })}>
+                  +
+                </Botao>
+              </div>
+              <span className="text-xs text-cinza-escuro">por semana</span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
 
 /** Passo a passo do Atalho que manda uma ideia do Insta/TikTok pro app (iPhone não tem "compartilhar pro PWA"). */
 function AtalhoIphone() {
@@ -171,6 +207,8 @@ export function AjustesPage() {
           </div>
           <p className="text-xs text-cinza-escuro">Esse link é secreto: não posta em lugar nenhum.</p>
         </section>
+
+        <MetasConteudo />
 
         <AtalhoIphone />
 

@@ -63,3 +63,55 @@ export function proximaData(c: Conteudo): string | null {
     .sort()
   return datas[0] ?? null
 }
+
+/* ---------------- Ritmo: métricas ---------------- */
+
+/** Publicações planejadas de conteúdos já gravados/em edição: o que dá pra soltar sem gravar mais nada. */
+export function estoque(conteudos: Conteudo[], metas: MetaConteudo[]) {
+  const prontos = conteudos.filter((c) => c.status === 'gravada' || c.status === 'em_edicao')
+  const porRede = REDES_ORDEM.map((rede) => {
+    const pendentes = prontos.flatMap(publicacoesAtivas).filter((p) => p.rede === rede && p.status === 'planejada').length
+    const meta = metas.find((m) => m.rede === rede)?.por_semana ?? 1
+    return { rede, pendentes, semanas: meta > 0 ? Math.floor(pendentes / meta) : Infinity }
+  })
+  const comMeta = porRede.filter((r) => r.semanas !== Infinity)
+  return { prontos: prontos.length, porRede, semanas: comMeta.length ? Math.min(...comMeta.map((r) => r.semanas)) : 0 }
+}
+
+/**
+ * Pontualidade nas últimas `semanas` semanas: saiu no dia (ou antes), saiu atrasado,
+ * ou passou do dia sem sair (ainda planejada).
+ */
+export function pontualidade(conteudos: Conteudo[], semanas = 8, hoje = new Date()) {
+  const desde = iso(addDays(inicioDaSemana(hoje), -7 * (semanas - 1)))
+  const h = iso(hoje)
+  const pubs = conteudos.flatMap(publicacoesAtivas).filter((p) => p.data_planejada && p.data_planejada >= desde)
+  const noDia = pubs.filter((p) => p.status === 'publicada' && p.publicada_em && p.publicada_em <= p.data_planejada!).length
+  const atrasou = pubs.filter((p) => p.status === 'publicada' && p.publicada_em && p.publicada_em > p.data_planejada!).length
+  const naoSaiu = pubs.filter((p) => p.status === 'planejada' && p.data_planejada! < h).length
+  return { noDia, atrasou, naoSaiu, total: noDia + atrasou + naoSaiu }
+}
+
+/** Funil do mês. Sem histórico de status, as etapas são a foto de agora. */
+export function funilDoMes(conteudos: Conteudo[], hoje = new Date()) {
+  const mes = format(hoje, 'yyyy-MM')
+  const entraram = conteudos.filter((c) => c.created_at.slice(0, 7) === mes).length
+  const publicadasNoMes = conteudos.filter((c) => (c.publicacoes ?? []).some((p) => p.status === 'publicada' && p.publicada_em?.slice(0, 7) === mes)).length
+  const agora = {
+    ideia: conteudos.filter((c) => c.status === 'ideia').length,
+    aprovada: conteudos.filter((c) => c.status === 'aprovada').length,
+    roteiro: conteudos.filter((c) => c.status === 'agendada').length,
+    gravada: conteudos.filter((c) => c.status === 'gravada' || c.status === 'em_edicao').length,
+  }
+  // dias da criação até a primeira publicação, nos conteúdos publicados nos últimos 90 dias
+  const limite = iso(addDays(hoje, -90))
+  const tempos = conteudos
+    .map((c) => {
+      const primeira = (c.publicacoes ?? []).filter((p) => p.status === 'publicada' && p.publicada_em).map((p) => p.publicada_em!).sort()[0]
+      if (!primeira || primeira < limite) return null
+      return Math.max(0, Math.round((new Date(`${primeira}T12:00:00`).getTime() - new Date(c.created_at).getTime()) / 86400000))
+    })
+    .filter((d): d is number => d !== null)
+  const diasAtePost = tempos.length ? Math.round(tempos.reduce((a, b) => a + b, 0) / tempos.length) : null
+  return { entraram, publicadasNoMes, agora, diasAtePost }
+}

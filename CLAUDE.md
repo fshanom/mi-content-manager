@@ -58,6 +58,10 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - Desktop (≥1024px): FullCalendar só de conteúdo (semana começa na segunda), arrastar evento planejado muda `data_planejada`; gaveta "Sem data" (publicações planejadas sem dia, de conteúdos aprovados/no roteiro/gravados/em edição) usa o `Draggable` da v7 + callback `drop`; gravações como evento de fundo; painel "Semanas na tela".
   - Celular: lista por semana (segunda a domingo) + "Definir data" na gaveta.
   - Cobertura da semana (`coberturaDaSemana` em `lib/publicacoes.ts`): `ok` (saiu ≥ meta), `planejado` (só fecha se o planejado sair), `falta`. Semana passada não conta planejado. Usa **todos** os conteúdos (os filtros da tela não mudam a meta). Chips em `conteudo/Cobertura.tsx` (fora do Cronograma pra não puxar o FullCalendar).
+- **Ritmo** (`conteudo/Ritmo.tsx`, no topo do Cronograma; métricas abertas por padrão só no desktop):
+  - essa semana por rede (saiu/meta + planejadas), próximas 4 semanas (✓ ↗ !), estoque (planejadas de conteúdos gravados/em edição ÷ meta = semanas; aviso "Hora de marcar gravação" abaixo de 2), pontualidade nas últimas 8 semanas (no dia / atrasou / não saiu) e o mês (ideias novas → no ar, foto atual das etapas, média de dias da ideia ao primeiro post).
+  - **Sem histórico de status**: o app não guarda quando o conteúdo mudou de etapa, então o funil é a foto de agora. Se quiserem funil de verdade, precisa de uma tabela de histórico.
+  - Início: card "Ritmo da semana" (só aparece com conteúdos e metas carregados, senão mostraria "falta" à toa). Ajustes: "Metas de posts" (− / +, 0 a 14 por semana).
 - **Status do conteúdo:** ideia → aprovada → agendada (rótulo **"No roteiro"**) → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.

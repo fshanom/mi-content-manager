@@ -284,6 +284,14 @@ export function useMetas() {
   })
 }
 
+export function useSalvarMeta() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ rede, por_semana }: MetaConteudo) => ok(supabase.from('metas_conteudo').update({ por_semana }).eq('rede', rede).select().single()),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['metas'] }),
+  })
+}
+
 /* ---------------- Token de captura (Atalho do iPhone) ---------------- */
 export function useTokenCaptura() {
   return useQuery({

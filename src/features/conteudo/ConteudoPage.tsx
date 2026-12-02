@@ -12,6 +12,7 @@ import { dataLocal, fmt } from '../../lib/datas'
 import { proximaData } from '../../lib/publicacoes'
 import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo } from '../../lib/tipos'
 import { CapturaRapida } from './CapturaRapida'
+import { Ritmo } from './Ritmo'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
 
 type Visao = 'kanban' | 'lista' | 'cronograma'
@@ -70,6 +71,8 @@ export function ConteudoPage() {
           </>
         }
       />
+
+      {visao === 'cronograma' && <Ritmo conteudos={conteudos} />}
 
       <div className="mb-5 flex flex-wrap gap-2">
         <input placeholder="Buscar…" value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value })} className="campo !w-44" />

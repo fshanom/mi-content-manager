@@ -129,21 +129,8 @@ function CalendarioConteudo({
         </p>
       </div>
 
-      <aside className="flex flex-col gap-6">
-        <section>
-          <h2 className="rotulo mb-3">Semanas na tela</h2>
-          <div className="flex flex-col gap-2">
-            {semanas.map((s) => (
-              <div key={s.toISOString()} className="card flex items-center gap-3 px-3 py-2">
-                <span className="w-20 shrink-0 text-xs text-cinza-claro">
-                  {fmt(s, 'dd/MM')}–{fmt(addDays(s, 6), 'dd/MM')}
-                </span>
-                <ChipsCobertura cobertura={cobertura(s)} />
-              </div>
-            ))}
-          </div>
-        </section>
-
+      {/* fixa ao rolar: a gaveta precisa ficar à vista junto do calendário pra dar pra arrastar */}
+      <aside className="sticky top-4 flex max-h-[calc(100dvh-2rem)] flex-col gap-6 self-start overflow-y-auto">
         <section>
           <h2 className="rotulo mb-1">Sem data ({semData.length})</h2>
           <p className="mb-3 text-xs text-cinza-escuro">Arrasta pro dia em que sai.</p>
@@ -162,6 +149,20 @@ function CalendarioConteudo({
             )}
           </div>
         </section>
+        <section>
+          <h2 className="rotulo mb-3">Semanas na tela</h2>
+          <div className="flex flex-col gap-2">
+            {semanas.map((s) => (
+              <div key={s.toISOString()} className="card flex items-center gap-3 px-3 py-2">
+                <span className="w-20 shrink-0 text-xs text-cinza-claro">
+                  {fmt(s, 'dd/MM')}–{fmt(addDays(s, 6), 'dd/MM')}
+                </span>
+                <ChipsCobertura cobertura={cobertura(s)} />
+              </div>
+            ))}
+          </div>
+        </section>
+
       </aside>
     </div>
   )
