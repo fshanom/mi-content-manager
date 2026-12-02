@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ArrowLeft, Check, ExternalLink } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Botao, Campo, GrupoCampo, Selecao, Vazio } from '../../components/ui'
@@ -20,6 +20,7 @@ export function ConteudoDetalhePage() {
   const original = conteudos.find((c) => c.id === id)
   const [c, setC] = useState<Conteudo | null>(null)
   const [salvo, setSalvo] = useState(false)
+  const [erroSalvar, setErroSalvar] = useState('')
 
   // Sincroniza o rascunho quando troca de conteúdo ou quando ele chega do servidor
   useEffect(() => {
@@ -38,6 +39,7 @@ export function ConteudoDetalhePage() {
   const set = <K extends keyof Conteudo>(k: K, v: Conteudo[K]) => {
     setC({ ...c, [k]: v })
     setSalvo(false)
+    setErroSalvar('')
   }
   // pelo menos uma rede fica marcada
   const alternarRede = (r: Rede) => set('redes', c.redes.includes(r) ? (c.redes.length > 1 ? c.redes.filter((x) => x !== r) : c.redes) : [...c.redes, r])
@@ -45,22 +47,19 @@ export function ConteudoDetalhePage() {
   const gravacoes = encontros.filter((e) => e.tipo === 'gravacao' && (new Date(e.inicio) >= new Date(Date.now() - 86400000) || e.id === c.encontro_id))
 
   const guardar = async () => {
-    await salvar.mutateAsync({
-      id: c.id,
-      titulo: c.titulo.trim() || 'Ideia sem título',
-      descricao: c.descricao || null,
-      formato: c.formato,
-      redes: c.redes,
-      status: c.status,
-      responsavel_id: c.responsavel_id || null,
-      encontro_id: c.encontro_id || null,
-      data_publicacao: c.data_publicacao || null,
-      link_publicado: c.link_publicado || null,
-    })
-    setSalvo(true)
+    setErroSalvar('')
+    try {
+      const salvoNoBanco = await salvar.mutateAsync({ id: c.id, ...editaveis(c) })
+      // O banco pode ajustar campos (título aparado, status via trigger): o rascunho passa a ser o que foi salvo.
+      setC({ ...salvoNoBanco, referencias: original.referencias })
+      setSalvo(true)
+    } catch (e) {
+      setErroSalvar(e instanceof Error ? e.message : String(e))
+    }
   }
 
-  const mudou = JSON.stringify({ ...c, referencias: undefined }) !== JSON.stringify({ ...original, referencias: undefined })
+  // Compara só o que dá pra editar nesta tela (updated_at e afins mudam a cada salvamento).
+  const mudou = JSON.stringify(editaveis(c)) !== JSON.stringify(editaveis(original))
 
   return (
     <>
@@ -173,13 +172,40 @@ export function ConteudoDetalhePage() {
             >
               Excluir
             </Botao>
-            <span className="ml-auto text-xs text-cinza-escuro">{salvo && !mudou ? 'Salvo.' : mudou ? 'Alterações não salvas' : ''}</span>
+            <span role="status" aria-live="polite" className="ml-auto flex items-center gap-1.5 text-xs">
+              {erroSalvar ? (
+                <span className="text-[#d8a59a]">Não deu pra salvar: {erroSalvar}</span>
+              ) : salvar.isPending ? (
+                <span className="text-cinza-claro">Salvando…</span>
+              ) : mudou ? (
+                <span className="text-cinza-claro">Alterações não salvas</span>
+              ) : salvo ? (
+                <span className="flex items-center gap-1 text-diagnostico">
+                  <Check size={14} /> Salvo
+                </span>
+              ) : null}
+            </span>
             <Botao onClick={guardar} disabled={!mudou || salvar.isPending}>
-              Salvar
+              {salvar.isPending ? 'Salvando…' : 'Salvar'}
             </Botao>
           </div>
         </aside>
       </div>
     </>
   )
+}
+
+/** Campos editáveis nesta tela, normalizados como vão para o banco. */
+function editaveis(c: Conteudo) {
+  return {
+    titulo: c.titulo.trim() || 'Ideia sem título',
+    descricao: c.descricao || null,
+    formato: c.formato,
+    redes: [...c.redes].sort(),
+    status: c.status,
+    responsavel_id: c.responsavel_id || null,
+    encontro_id: c.encontro_id || null,
+    data_publicacao: c.data_publicacao || null,
+    link_publicado: c.link_publicado || null,
+  }
 }
