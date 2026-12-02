@@ -28,3 +28,5 @@ supabase/.temp
 supabase/.branches
 .env
 .vercel
+.env*
+!.env.example
