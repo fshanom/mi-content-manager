@@ -53,33 +53,34 @@ function AtalhoIphone() {
         <p className="rotulo">Montando o Atalho (app Atalhos)</p>
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-cinza-claro">
           <li>
-            Cria um atalho novo chamado <strong className="text-diagnostico">Mandar pra MI</strong>. Nos detalhes, liga <em>Mostrar na Folha de Compartilhamento</em> e deixa só <em>URLs</em> e <em>Texto</em>.
+            No app Atalhos, toca em <strong>+</strong> e chama o atalho de <strong className="text-diagnostico">Mandar pra MI</strong>. Na barra de baixo, toca em <strong>ⓘ</strong> e confere se{' '}
+            <em>Mostrar ao Compartilhar</em> está ligado. No topo aparece <em>Receber … de Compartilhamento</em>: escolhe <em>Qualquer Coisa</em>.
           </li>
           <li>
-            <em>Obter Conteúdo da URL</em>: endereço acima com <code>?url=</code> e a <em>Entrada do Atalho</em> no final. Método GET, com o cabeçalho <code>Authorization</code> valendo{' '}
-            <code>Bearer</code>, um espaço e o seu token.
+            <em>Obter URLs da Entrada</em>. Fica <em>Obter URLs de Entrada do Atalho</em>; não mexe.
           </li>
           <li>
-            <em>Obter Valor do Dicionário</em> pela chave <code>titulo</code>.
-          </li>
-          <li>
-            <em>Pedir Entrada</em> (texto) com a pergunta "Título?" e o valor do passo anterior como resposta padrão.
+            <em>Pedir Entrada</em> com a pergunta "Título? (vazio = título do vídeo)". Se deixar em branco, a gente usa o título do TikTok/YouTube ou "Ideia sem título".
           </li>
           <li>
             <em>Escolher da Lista</em> com: Vídeo curto, Vídeo longo, Carrossel, Foto, Story e Outro.
           </li>
           <li>
-            <em>Escolher da Lista</em> com Instagram, TikTok e YouTube, ligando <em>Selecionar Vários</em> e <em>Selecionar Tudo</em>.
+            <em>Escolher da Lista</em> com Instagram, TikTok e YouTube. Nas opções da ação, liga <em>Selecionar Vários</em> e <em>Selecionar Tudo</em>.
           </li>
           <li>
-            <em>Obter Conteúdo da URL</em> no endereço acima, método POST, cabeçalho igual ao do passo 2 e corpo JSON com <code>url</code> (Entrada do Atalho), <code>titulo</code> (passo 4),{' '}
-            <code>formato</code> (passo 5) e <code>redes</code> (passo 6, como lista).
+            <em>Obter Conteúdo da URL</em> com o endereço acima. Nas opções: método <strong>POST</strong>; cabeçalho <code>Authorization</code> valendo <code>Bearer</code>, um espaço e o seu token;
+            corpo <strong>JSON</strong> com quatro campos de texto: <code>url</code> (passo 2), <code>titulo</code> (passo 3), <code>formato</code> (passo 4) e <code>redes</code> (passo 5). Pra
+            preencher cada um, toca no valor → <em>Selecionar Variável</em> → toca no bloco do passo.
           </li>
           <li>
             <em>Mostrar Notificação</em> com "Ideia salva".
           </li>
         </ol>
-        <p className="text-xs text-cinza-escuro">Depois é só compartilhar um Reel ou TikTok e tocar em "Mandar pra MI".</p>
+        <p className="text-xs text-cinza-escuro">
+          Depois é só compartilhar um Reel ou TikTok e tocar em "Mandar pra MI". Se o link não chegar pelo compartilhar, troca no passo 2 a <em>Entrada do Atalho</em> por{' '}
+          <em>Área de Transferência</em> e usa o <em>Copiar link</em> do Insta antes de rodar o atalho.
+        </p>
       </div>
 
       <Botao
