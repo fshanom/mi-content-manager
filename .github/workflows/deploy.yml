@@ -46,14 +46,13 @@ jobs:
       - id: v
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           s=false; v=false
-          [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ] && [ -n "$SUPABASE_PROJECT_ID" ] && s=true
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_PROJECT_ID" ] && s=true
           [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ] && v=true
           echo "supabase=$s" >> "$GITHUB_OUTPUT"; echo "vercel=$v" >> "$GITHUB_OUTPUT"
           [ "$s" = true ] || echo "::warning::Segredos do Supabase ausentes: migrations não aplicadas."
@@ -67,18 +66,21 @@ jobs:
     environment: PRD
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
-      - run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
+          # Mesma versão do devDependency; atualizar os dois juntos.
+          version: 3.5.0
+      # A CLI mira o banco local por padrão: --remote aponta para o projeto na nuvem.
+      # Sem --password a CLI autentica pelo SUPABASE_ACCESS_TOKEN (API de gestão), sem conexão
+      # direta ao banco, que é só IPv6 e não funciona nos runners do GitHub.
       - name: Migrations pendentes
-        run: supabase migration list --password "$SUPABASE_DB_PASSWORD"
+        run: supabase migration list --remote="$SUPABASE_PROJECT_ID"
       # Só aplica supabase/migrations; o seed.sql (dados de exemplo) nunca vai para produção.
-      - run: supabase db push --password "$SUPABASE_DB_PASSWORD"
+      - name: Aplicar migrations
+        run: supabase db push --remote="$SUPABASE_PROJECT_ID"
 
   vercel:
     name: Deploy na Vercel
