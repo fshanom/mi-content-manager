@@ -12,7 +12,7 @@ import { ChevronLeft, ChevronRight, Clapperboard, GripVertical } from 'lucide-re
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Botao, Vazio } from '../../components/ui'
-import { SIGLA_REDE, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
+import { SIGLA_REDE, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
 import { useEuMembro, useMetas, useSalvarPublicacao, useStories } from '../../lib/dados'
 import { fmt, hojeISO } from '../../lib/datas'
 import {
@@ -56,7 +56,9 @@ export default function Cronograma({ conteudos, todos, encontros, rede }: { cont
     [conteudos, rede],
   )
   const semData = itens.filter(({ p, c }) => p.status === 'planejada' && !p.data_planejada && PROGRAMAVEIS.has(c.status))
-  const gravacoes = encontros.filter((e) => e.tipo === 'gravacao')
+  // dia de gravação = encontro do tipo Gravação ou qualquer encontro com ideia no roteiro
+  const comRoteiro = new Set(todos.map((c) => c.encontro_id).filter(Boolean))
+  const gravacoes = encontros.filter((e) => e.tipo === 'gravacao' || comRoteiro.has(e.id))
   // a cobertura usa todos os conteúdos: os filtros só escondem do calendário, não mudam a meta
   const cobertura = (segunda: Date) => coberturaDaSemana(todos, metas, segunda).filter((x) => !rede || x.rede === rede)
   // presença (todo dia alguém tem que ver a gente): também com todos os conteúdos, sem filtro
@@ -270,7 +272,7 @@ function ListaSemanal({
               <div className="flex flex-col gap-2">
                 {gravs.map((g) => (
                   <button key={g.id} onClick={() => navegar(`/agenda/${g.id}`)} className="card flex items-center gap-2 border-anedonia/40 p-3 text-left text-sm">
-                    <Clapperboard size={14} className="text-cinza-claro" /> Gravação · {g.titulo}
+                    <Clapperboard size={14} className="text-cinza-claro" /> {g.tipo === 'gravacao' ? 'Gravação' : `${TIPOS_ENCONTRO[g.tipo].rotulo} · vai gravar`} · {g.titulo}
                   </button>
                 ))}
                 {doDia.map(({ p, c }) => (

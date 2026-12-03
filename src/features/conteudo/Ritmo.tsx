@@ -3,8 +3,8 @@ import { addDays } from 'date-fns'
 import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { REDES } from '../../lib/constantes'
-import { useMetaPresenca, useMetas, useStories } from '../../lib/dados'
+import { REDES, TIPOS_ENCONTRO } from '../../lib/constantes'
+import { useEncontros, useMetaPresenca, useMetas, useStories } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
 import { coberturaDaSemana, diasSemNada, estoque, funilDoMes, inicioDaSemana, pontualidade, presencaDaSemana, sequencia, type SituacaoSemana } from '../../lib/publicacoes'
 import type { Conteudo } from '../../lib/tipos'
@@ -19,6 +19,7 @@ export function Ritmo({ conteudos }: { conteudos: Conteudo[] }) {
   const { data: metas = [], isSuccess: metasProntas } = useMetas()
   const { data: metaDias, isSuccess: metaDiasPronta } = useMetaPresenca()
   const { data: stories = [], isSuccess: storiesProntos } = useStories()
+  const { data: encontros = [] } = useEncontros()
   // aberto por padrão só no desktop: no celular empurraria a agenda pra baixo
   const [aberto, setAberto] = useState(() => {
     const salvo = localStorage.getItem('ritmo-aberto')
@@ -37,6 +38,7 @@ export function Ritmo({ conteudos }: { conteudos: Conteudo[] }) {
   const pont = pontualidade(conteudos, 8, hoje)
   const funil = funilDoMes(conteudos, hoje)
   const nome = (r: string) => REDES.find((x) => x.id === r)?.rotulo ?? r
+  const proximoEncontro = encontros.find((e) => new Date(e.fim ?? e.inicio) >= hoje)
 
   const presenca = presencaDaSemana(conteudos, stories, segunda, hoje)
   const seguidos = sequencia(conteudos, stories, hoje)
@@ -161,8 +163,8 @@ export function Ritmo({ conteudos }: { conteudos: Conteudo[] }) {
               ))}
             </div>
             {est.semanas < 2 && (
-              <Link to="/agenda" className="mt-3 block text-xs text-[#d8a59a] underline-offset-2 hover:underline">
-                Hora de marcar gravação →
+              <Link to={proximoEncontro ? `/agenda/${proximoEncontro.id}` : '/agenda'} className="mt-3 block text-xs text-[#d8a59a] underline-offset-2 hover:underline">
+                {proximoEncontro ? `Hora de gravar: puxa ideias pro ${TIPOS_ENCONTRO[proximoEncontro.tipo].rotulo.toLowerCase()} de ${fmt(proximoEncontro.inicio, 'dd/MM')} →` : 'Hora de gravar: marca um encontro →'}
               </Link>
             )}
           </div>

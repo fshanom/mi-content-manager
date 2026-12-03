@@ -63,7 +63,7 @@ export function InicioPage() {
               </>
             )}
           </p>
-          {destaque.tipo === 'gravacao' && (
+          {(destaque.tipo === 'gravacao' || roteiroDestaque.length > 0) && (
             <div className="mt-5 border-t border-funeral/15 pt-4">
               <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-cinza-escuro">O que a gente grava</span>
               {roteiroDestaque.length ? (

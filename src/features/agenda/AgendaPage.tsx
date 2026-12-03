@@ -30,9 +30,11 @@ export function AgendaPage() {
   const celular = typeof window !== 'undefined' && window.innerWidth < 640
 
   const eventos = useMemo<EventInput[]>(() => {
+    // encontro com ideia no roteiro vira dia de gravação (qualquer tipo)
+    const comRoteiro = new Set(conteudos.map((c) => c.encontro_id).filter(Boolean))
     const lista: EventInput[] = encontros.map((e) => ({
       id: e.id,
-      title: e.titulo,
+      title: comRoteiro.has(e.id) && e.tipo !== 'gravacao' ? `🎬 ${e.titulo}` : e.titulo,
       start: e.inicio,
       end: e.fim ?? undefined,
       color: TIPOS_ENCONTRO[e.tipo].cor,

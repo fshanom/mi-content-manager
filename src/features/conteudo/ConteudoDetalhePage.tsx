@@ -3,7 +3,7 @@ import { ArrowLeft, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
-import { FORMATOS, STATUS_CONTEUDO } from '../../lib/constantes'
+import { FORMATOS, STATUS_CONTEUDO, TIPOS_ENCONTRO } from '../../lib/constantes'
 import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
@@ -44,7 +44,8 @@ export function ConteudoDetalhePage() {
     setErroSalvar('')
   }
 
-  const gravacoes = encontros.filter((e) => e.tipo === 'gravacao' && (new Date(e.inicio) >= new Date(Date.now() - 86400000) || e.id === c.encontro_id))
+  // qualquer encontro da banda pode ser usado pra gravar
+  const gravacoes = encontros.filter((e) => new Date(e.inicio) >= new Date(Date.now() - 86400000) || e.id === c.encontro_id)
 
   const guardar = async () => {
     setErroSalvar('')
@@ -112,12 +113,12 @@ export function ConteudoDetalhePage() {
             <Campo rotulo="Quem puxa">
               <Selecao valor={c.responsavel_id ?? ''} aoMudar={(v) => set('responsavel_id', v || null)} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Ninguém ainda" />
             </Campo>
-            <Campo rotulo="Dia de gravação">
+            <Campo rotulo="Gravar em">
               <Selecao
                 valor={c.encontro_id ?? ''}
                 aoMudar={(v) => set('encontro_id', v || null)}
-                opcoes={gravacoes.map((e) => ({ id: e.id, rotulo: `${fmt(e.inicio, "dd/MM · EEE")} · ${e.titulo}` }))}
-                vazio={gravacoes.length ? 'Sem data ainda' : 'Nenhuma gravação marcada'}
+                opcoes={gravacoes.map((e) => ({ id: e.id, rotulo: `${fmt(e.inicio, 'dd/MM · EEE')} · ${TIPOS_ENCONTRO[e.tipo].rotulo} · ${e.titulo}` }))}
+                vazio={gravacoes.length ? 'Sem data ainda' : 'Nenhum encontro marcado'}
               />
             </Campo>
             {c.encontro_id && (

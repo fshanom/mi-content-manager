@@ -2,7 +2,7 @@ import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSe
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import clsx from 'clsx'
-import { ArrowLeft, Check, ChevronDown, GripVertical, MapPin, Pencil, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Clapperboard, GripVertical, MapPin, Pencil, Plus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar, Botao, Chip, Modal, Vazio } from '../../components/ui'
@@ -20,6 +20,7 @@ export function EncontroPage() {
   const { id } = useParams()
   const { data: encontros = [], isLoading } = useEncontros()
   const { data: demandas = [] } = useDemandas()
+  const { data: conteudos = [] } = useConteudos()
   const { data: membros = [] } = useMembros()
   const [editando, setEditando] = useState(false)
   const [demandaAberta, setDemandaAberta] = useState<Partial<Demanda> | null>(null)
@@ -32,6 +33,9 @@ export function EncontroPage() {
   if (!e) return <Vazio>Esse encontro não existe mais.</Vazio>
 
   const tipo = TIPOS_ENCONTRO[e.tipo]
+  // qualquer encontro pode virar dia de gravação: basta ter ideia no roteiro
+  const noRoteiro = conteudos.filter((c) => c.encontro_id === e.id).length
+  const roteiroCompleto = e.tipo === 'gravacao' || noRoteiro > 0
   const dia = fmt(e.inicio, 'yyyy-MM-dd')
   const ligadas = demandas.filter((d) => d.encontro_id === e.id)
   const concluidasNoDia = demandas.filter((d) => d.encontro_id !== e.id && d.status === 'feita' && d.concluida_em === dia)
@@ -70,7 +74,14 @@ export function EncontroPage() {
 
       <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Chip style={{ background: tipo.cor, color: tipo.texto, borderColor: tipo.cor }}>{tipo.rotulo}</Chip>
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip style={{ background: tipo.cor, color: tipo.texto, borderColor: tipo.cor }}>{tipo.rotulo}</Chip>
+            {noRoteiro > 0 && e.tipo !== 'gravacao' && (
+              <Chip className="!border-anedonia/60 !text-diagnostico">
+                <Clapperboard size={11} /> vai gravar {noRoteiro}
+              </Chip>
+            )}
+          </div>
           <h1 className="mt-3 text-3xl font-bold leading-tight sm:text-4xl">{e.titulo}</h1>
           <p className="mt-2 text-cinza-claro">
             {fmt(e.inicio, "EEEE, d 'de' MMMM · HH:mm")}
@@ -89,10 +100,13 @@ export function EncontroPage() {
 
       {e.notas && <p className="card mb-8 whitespace-pre-wrap p-4 text-sm text-cinza-claro">{e.notas}</p>}
 
-      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        {e.tipo === 'gravacao' ? <RoteiroGravacao encontroId={e.id} /> : <div className="hidden lg:block" />}
+      {/* encontro sem roteiro: convite discreto pra aproveitar e gravar */}
+      {!roteiroCompleto && <RoteiroGravacao encontroId={e.id} compacto />}
 
-        <section className={clsx('flex flex-col gap-6', e.tipo !== 'gravacao' && 'lg:col-start-1 lg:row-start-1')}>
+      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+        {roteiroCompleto ? <RoteiroGravacao encontroId={e.id} /> : <div className="hidden lg:block" />}
+
+        <section className={clsx('flex flex-col gap-6', !roteiroCompleto && 'lg:col-start-1 lg:row-start-1')}>
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="rotulo">Demandas pra esse dia</h2>
@@ -140,7 +154,7 @@ export function EncontroPage() {
 /* ------------------------------------------------------------------ */
 /* Roteiro do dia de gravação: escolher ideias, ordenar, marcar gravado */
 /* ------------------------------------------------------------------ */
-function RoteiroGravacao({ encontroId }: { encontroId: string }) {
+function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string; compacto?: boolean }) {
   const { data: conteudos = [] } = useConteudos()
   const { data: membros = [] } = useMembros()
   const salvar = useSalvarConteudo()
@@ -164,6 +178,30 @@ function RoteiroGravacao({ encontroId }: { encontroId: string }) {
 
   const alternarGravado = (c: Conteudo) => salvar.mutate({ id: c.id, status: c.status === 'agendada' ? 'gravada' : 'agendada' })
   const tirar = (c: Conteudo) => salvar.mutate({ id: c.id, encontro_id: null, ordem_gravacao: null })
+
+  const escolher = (
+    <EscolherIdeias
+      aberto={escolhendo}
+      aoFechar={() => setEscolhendo(false)}
+      disponiveis={conteudos.filter((c) => !c.encontro_id && (c.status === 'ideia' || c.status === 'aprovada'))}
+      aoEscolher={(ids) => {
+        ids.forEach((id, i) => salvar.mutate({ id, encontro_id: encontroId, ordem_gravacao: roteiro.length + i + 1 }))
+        setEscolhendo(false)
+      }}
+    />
+  )
+
+  if (compacto)
+    return (
+      <section className="card mb-8 flex flex-wrap items-center gap-3 p-4">
+        <Clapperboard size={16} className="text-cinza-claro" />
+        <p className="flex-1 text-sm text-cinza-claro">Vai dar pra gravar algo? Puxa uma ideia pro roteiro.</p>
+        <Botao variante="secundario" onClick={() => setEscolhendo(true)}>
+          <Plus size={14} /> Puxar ideia
+        </Botao>
+        {escolher}
+      </section>
+    )
 
   return (
     <section>
@@ -190,15 +228,7 @@ function RoteiroGravacao({ encontroId }: { encontroId: string }) {
         </DndContext>
       )}
 
-      <EscolherIdeias
-        aberto={escolhendo}
-        aoFechar={() => setEscolhendo(false)}
-        disponiveis={conteudos.filter((c) => !c.encontro_id && (c.status === 'ideia' || c.status === 'aprovada'))}
-        aoEscolher={(ids) => {
-          ids.forEach((id, i) => salvar.mutate({ id, encontro_id: encontroId, ordem_gravacao: roteiro.length + i + 1 }))
-          setEscolhendo(false)
-        }}
-      />
+      {escolher}
     </section>
   )
 }
