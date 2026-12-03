@@ -15,6 +15,7 @@ import { DemandaForm } from '../demandas/DemandaForm'
 import { EncontroForm } from './EncontroForm'
 import type { Demanda } from '../../lib/tipos'
 import { MiniaturasReferencias } from '../conteudo/Referencias'
+import { TagRoteiro } from '../conteudo/TagRoteiro'
 
 export function EncontroPage() {
   const { id } = useParams()
@@ -166,6 +167,7 @@ function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string;
     [conteudos, encontroId],
   )
   const gravados = roteiro.filter((c) => c.status !== 'agendada').length
+  const prontos = roteiro.filter((c) => c.roteiro_pronto).length
 
   const reordenar = (ev: DragEndEvent) => {
     if (!ev.over || ev.active.id === ev.over.id) return
@@ -208,6 +210,11 @@ function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string;
       <div className="mb-3 flex items-center justify-between">
         <h2 className="rotulo">
           Roteiro de gravação <span className="font-pixel text-diagnostico">{roteiro.length ? `${gravados}/${roteiro.length}` : ''}</span>
+          {roteiro.length > 0 && (
+            <span className="ml-2 normal-case tracking-normal text-cinza-escuro">
+              · {prontos} roteiro{prontos === 1 ? '' : 's'} pronto{prontos === 1 ? '' : 's'}
+            </span>
+          )}
         </h2>
         <Botao variante="fantasma" onClick={() => setEscolhendo(true)}>
           <Plus size={14} /> Ideias
@@ -248,6 +255,7 @@ function ItemRoteiro({ c, n, membro, aoMarcar, aoTirar }: { c: Conteudo; n: numb
         </Link>
         <div className="mt-1 flex items-center gap-2">
           <Chip>{rotuloDe(FORMATOS, c.formato)}</Chip>
+          {!gravado && <TagRoteiro c={c} sempre />}
           {gravado && c.status !== 'gravada' && <Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip>}
           <Avatar membro={membro} tamanho={18} />
         </div>
@@ -273,7 +281,9 @@ function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto:
   const [marcados, setMarcados] = useState<string[]>([])
   const alternar = (id: string) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))
   // aprovadas primeiro
-  const lista = [...disponiveis].sort((a, b) => (a.status === b.status ? 0 : a.status === 'aprovada' ? -1 : 1))
+  // roteiro pronto primeiro (dá pra gravar sem improviso), depois aprovadas, depois ideias
+  const peso = (c: Conteudo) => (c.roteiro_pronto ? 0 : 2) + (c.status === 'aprovada' ? 0 : 1)
+  const lista = [...disponiveis].sort((a, b) => peso(a) - peso(b))
 
   return (
     <Modal
@@ -313,6 +323,7 @@ function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto:
                   <span className="mt-1 flex gap-2">
                     <Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip>
                     <Chip>{rotuloDe(FORMATOS, c.formato)}</Chip>
+                    <TagRoteiro c={c} />
                   </span>
                 </span>
                 <MiniaturasReferencias refs={c.referencias ?? []} />

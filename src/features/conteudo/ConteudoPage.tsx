@@ -14,6 +14,7 @@ import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo 
 import { CapturaRapida } from './CapturaRapida'
 import { Ritmo } from './Ritmo'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
+import { TagRoteiro } from './TagRoteiro'
 
 type Visao = 'kanban' | 'lista' | 'cronograma'
 const COLUNAS = STATUS_CONTEUDO.filter((s) => s.id !== 'descartada')
@@ -29,7 +30,8 @@ export function ConteudoPage() {
   const navegar = useNavigate()
   const [capturando, setCapturando] = useState(false)
   const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-conteudo') as Visao) || 'kanban')
-  const [filtro, setFiltro] = useState<{ formato: FormatoConteudo | ''; rede: Rede | ''; status: StatusConteudo | ''; resp: string; busca: string }>({
+  const [filtro, setFiltro] = useState<{ formato: FormatoConteudo | ''; rede: Rede | ''; status: StatusConteudo | ''; resp: string; busca: string; roteiro: 'pronto' | 'a_fazer' | '' }>({
+    roteiro: '',
     formato: '',
     rede: '',
     status: '',
@@ -50,6 +52,7 @@ export function ConteudoPage() {
           (!filtro.rede || c.redes.includes(filtro.rede)) &&
           (!filtro.status || c.status === filtro.status) &&
           (!filtro.resp || c.responsavel_id === filtro.resp) &&
+          (!filtro.roteiro || (filtro.roteiro === 'pronto') === c.roteiro_pronto) &&
           (!filtro.busca || `${c.titulo} ${c.descricao ?? ''}`.toLowerCase().includes(filtro.busca.toLowerCase())),
       ),
     [conteudos, filtro],
@@ -80,6 +83,16 @@ export function ConteudoPage() {
         <Selecao className="!w-auto" valor={filtro.formato} aoMudar={(v) => setFiltro({ ...filtro, formato: v })} opcoes={FORMATOS} vazio="Todo formato" />
         <Selecao className="!w-auto" valor={filtro.rede} aoMudar={(v) => setFiltro({ ...filtro, rede: v })} opcoes={REDES} vazio="Toda rede" />
         <Selecao className="!w-auto" valor={filtro.resp} aoMudar={(v) => setFiltro({ ...filtro, resp: v })} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Todo mundo" />
+        <Selecao
+          className="!w-auto"
+          valor={filtro.roteiro}
+          aoMudar={(v) => setFiltro({ ...filtro, roteiro: v })}
+          opcoes={[
+            { id: 'pronto', rotulo: 'Roteiro pronto' },
+            { id: 'a_fazer', rotulo: 'Roteiro a fazer' },
+          ]}
+          vazio="Todo roteiro"
+        />
         {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
       </div>
 
@@ -124,6 +137,7 @@ export function CardConteudo({ c, membro, encontro, anexos, aoAbrir }: { c: Cont
           </Chip>
         )}
         {proximaData(c) && <Chip>↗ {fmt(dataLocal(proximaData(c)!), 'dd/MM')}</Chip>}
+        <TagRoteiro c={c} />
         {anexos?.final && <Chip className="!border-diagnostico/50 !text-diagnostico">Final</Chip>}
         {anexos && anexos.total > 0 && (
           <span className="flex items-center gap-0.5 text-[11px] text-cinza-escuro" title={`${anexos.total} anexo(s)`}>
@@ -157,7 +171,7 @@ function ListaConteudos({
       <table className="w-full min-w-[720px] text-sm">
         <thead className="border-b border-white/5">
           <tr>
-            {['Conteúdo', 'Status', 'Formato', 'Redes', 'Gravação', 'Publicação', 'Quem'].map((h) => (
+            {['Conteúdo', 'Status', 'Roteiro', 'Formato', 'Redes', 'Gravação', 'Publicação', 'Quem'].map((h) => (
               <th key={h} className="rotulo px-3 py-2 text-left">
                 {h}
               </th>
@@ -177,6 +191,9 @@ function ListaConteudos({
                   </span>
                 </td>
                 <td className="px-3 py-3"><Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip></td>
+                <td className={clsx('px-3 py-3', c.roteiro_pronto ? 'text-diagnostico' : 'text-cinza-escuro')} aria-label={c.roteiro_pronto ? 'roteiro pronto' : 'roteiro a fazer'}>
+                  {c.roteiro_pronto ? '✓' : '—'}
+                </td>
                 <td className="px-3 py-3 text-cinza-claro">{rotuloDe(FORMATOS, c.formato)}</td>
                 <td className="px-3 py-3">
                   <span className="flex gap-1.5 text-cinza-claro">{c.redes.map((r) => <IconePlataforma key={r} p={r} />)}</span>

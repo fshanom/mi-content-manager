@@ -82,6 +82,10 @@ export interface Conteudo {
   ordem_gravacao: number | null
   ordem: number
   data_publicacao: string | null
+  /** roteiro refinado (check manual, independe da etapa do pipeline) */
+  roteiro_pronto: boolean
+  roteiro_pronto_em: string | null
+  roteiro_pronto_por: string | null
   link_publicado: string | null
   created_at: string
   referencias?: Referencia[]

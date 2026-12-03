@@ -8,6 +8,7 @@ import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarCo
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
 import { CampoRoteiro, Material } from './Material'
+import { CheckRoteiroPronto } from './CheckRoteiroPronto'
 import { PublicacoesConteudo } from './Publicacoes'
 import { EditorReferencias } from './Referencias'
 
@@ -95,7 +96,10 @@ export function ConteudoDetalhePage() {
         <div className="flex flex-col gap-8">
           {/* fora de <label>: tem botão (Imagem) dentro */}
           <div className="flex flex-col gap-2">
-            <span className="rotulo">Roteiro / descrição</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rotulo">Roteiro / descrição</span>
+              <CheckRoteiroPronto conteudo={original} quem={membros.find((m) => m.id === original.roteiro_pronto_por)?.apelido} />
+            </div>
             <CampoRoteiro conteudoId={c.id} valor={c.descricao ?? ''} aoMudar={(v) => set('descricao', v)} />
           </div>
           <Material conteudoId={c.id} />

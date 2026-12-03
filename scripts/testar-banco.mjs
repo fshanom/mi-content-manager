@@ -278,6 +278,19 @@ const rCapa = await fetch(filipe.storage.from('miniaturas').getPublicUrl(capa).d
 ok(rCapa.ok, `capa abre por link público (${rCapa.status})`)
 await filipe.storage.from('miniaturas').remove([capa])
 
+// 12. Roteiro pronto
+const { data: rp } = await filipe.from('conteudos').insert({ titulo: 'Teste roteiro pronto', redes: ['instagram'] }).select().single()
+ok(rp?.roteiro_pronto === false && rp.roteiro_pronto_em === null, 'conteúdo novo nasce com roteiro a fazer')
+const { data: rp2 } = await gabrielCli.from('conteudos').update({ roteiro_pronto: true }).eq('id', rp.id).select().single()
+ok(rp2?.roteiro_pronto && rp2.roteiro_pronto_em && rp2.roteiro_pronto_por === m1.find((m) => m.apelido === 'Gabriel').id, 'marcar pronto grava quando e quem (Gabriel)')
+const { data: rp3 } = await filipe.from('conteudos').update({ descricao: 'mudou o texto' }).eq('id', rp.id).select().single()
+ok(rp3?.roteiro_pronto && rp3.roteiro_pronto_por === rp2.roteiro_pronto_por, 'editar o texto não mexe no check')
+const { data: rp4 } = await filipe.from('conteudos').update({ roteiro_pronto: false }).eq('id', rp.id).select().single()
+ok(rp4?.roteiro_pronto === false && rp4.roteiro_pronto_em === null && rp4.roteiro_pronto_por === null, 'desmarcar limpa quando e quem')
+const { data: rpEstranho } = await estranho.from('conteudos').update({ roteiro_pronto: true }).eq('id', rp.id).select()
+ok(!rpEstranho?.length, 'quem não é da banda não marca roteiro pronto')
+await filipe.from('conteudos').delete().eq('id', rp.id)
+
 await admin.auth.admin.listUsers().then(({ data }) => Promise.all(data.users.filter((u) => u.email === 'estranho@exemplo.com').map((u) => admin.auth.admin.deleteUser(u.id))))
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.')
 process.exit(falhas ? 1 : 0)

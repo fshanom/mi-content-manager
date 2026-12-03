@@ -83,6 +83,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 - **Status do conteúdo:** ideia → aprovada → agendada (rótulo **"No roteiro"**) → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.
+  - **Roteiro pronto** (`roteiro_pronto`, `roteiro_pronto_em`, `roteiro_pronto_por`; trigger preenche/limpa): check **manual** na tela do conteúdo (`CheckRoteiroPronto`, salva na hora; editar o texto não desmarca). Tag `TagRoteiro`: "Roteiro ✓" em qualquer etapa; "roteiro a fazer" só em Aprovada e No roteiro (e sempre no roteiro do encontro). Filtro "Roteiro" no Conteúdo; na "Puxar ideia" as prontas vêm primeiro.
   - **Qualquer encontro pode ser usado pra gravar** (ensaio, show, reunião…): o roteiro aparece completo quando o encontro é do tipo Gravação **ou** já tem ideia ligada; senão, a tela do encontro mostra só um convite compacto ("Puxar ideia"). "Dia de gravação" no app = tipo Gravação **ou** encontro com roteiro (Cronograma, 🎬 na Agenda, card do Início). No conteúdo, o campo é "Gravar em" e lista qualquer encontro.
 - **Demandas:**
   - Cada demanda tem página própria (`/demandas/:id`, `DemandaDetalhePage`): campos editáveis + **ata** (`demanda_notas`). O modal `DemandaForm` ficou só pra **criar**.
