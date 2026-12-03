@@ -89,3 +89,20 @@
 }
 .agenda-mi button { font-family: var(--font-sans); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 11px; }
 .agenda-mi a { color: inherit; }
+
+/* ---------- Texto formatado (Markdown) ---------- */
+.md { @apply text-sm leading-relaxed text-diagnostico; }
+.md > * + * { margin-top: 0.6em; }
+.md strong { font-weight: 700; }
+.md em { font-style: italic; }
+.md a { @apply underline underline-offset-2 text-diagnostico; }
+.md ul { list-style: disc; padding-left: 1.2em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md li + li { margin-top: 0.25em; }
+.md h1, .md h2, .md h3 { @apply uppercase text-[11px] tracking-[0.14em] text-diagnostico; font-weight: 600; margin-top: 1em; }
+.md code { @apply rounded bg-white/10 px-1 font-mono text-[0.85em]; }
+.md blockquote { @apply border-l-2 border-white/15 pl-3 text-cinza-claro; }
+.md ul.contains-task-list { list-style: none; padding-left: 0; }
+.md .task-list-item input { margin-right: 0.5em; accent-color: var(--color-diagnostico); vertical-align: middle; }
+.md table { @apply w-full text-left text-xs; }
+.md th, .md td { @apply border-b border-white/5 px-2 py-1; }

@@ -8,6 +8,7 @@ import { AjustesPage } from './features/config/AjustesPage'
 import { CapturaPage } from './features/conteudo/CapturaRapida'
 import { ConteudoPage } from './features/conteudo/ConteudoPage'
 import { ConteudoDetalhePage } from './features/conteudo/ConteudoDetalhePage'
+import { EstrategiaPage } from './features/estrategia/EstrategiaPage'
 import { DemandaDetalhePage } from './features/demandas/DemandaDetalhePage'
 import { DemandasPage } from './features/demandas/DemandasPage'
 import { InicioPage } from './features/inicio/InicioPage'
@@ -42,6 +43,8 @@ function SoMembros() {
         <Route path="demandas/:id" element={<DemandaDetalhePage />} />
         <Route path="conteudo" element={<ConteudoPage />} />
         <Route path="conteudo/:id" element={<ConteudoDetalhePage />} />
+        <Route path="estrategia" element={<EstrategiaPage />} />
+        <Route path="estrategia/:aba" element={<EstrategiaPage />} />
         <Route path="captura" element={<CapturaPage />} />
         <Route path="ajustes" element={<AjustesPage />} />
         <Route path="*" element={<InicioPage />} />

@@ -45,4 +45,5 @@ export const TITULOS = {
   demandas: { texto: 'DEMANDAS', trocas: { 1: 'pixel', 3: 'serifa-italica', 5: 'gotica', 7: 'germania' } },
   conteudo: { texto: 'CONTEÚDO', trocas: { 1: 'gotica', 3: 'pixel', 5: 'serifa-italica', 7: 'serifa' } },
   config: { texto: 'AJUSTES', trocas: { 1: 'gotica', 3: 'pixel', 6: 'germania' } },
+  estrategia: { texto: 'ESTRATÉGIA', trocas: { 1: 'serifa-italica', 3: 'pixel', 6: 'gotica', 8: 'germania' } },
 } satisfies Record<string, { texto: string; trocas: Partial<Record<number, FonteTroca>> }>

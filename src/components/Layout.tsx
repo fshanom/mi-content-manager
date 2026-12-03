@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CalendarDays, Clapperboard, Home, ListChecks, Plus, Settings } from 'lucide-react'
+import { CalendarDays, Clapperboard, Compass, Home, ListChecks, Plus, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useRealtime } from '../lib/dados'
@@ -10,6 +10,7 @@ const NAV = [
   { para: '/agenda', rotulo: 'Agenda', Icone: CalendarDays },
   { para: '/demandas', rotulo: 'Demandas', Icone: ListChecks },
   { para: '/conteudo', rotulo: 'Conteúdo', Icone: Clapperboard },
+  { para: '/estrategia', rotulo: 'Estratégia', Icone: Compass },
 ]
 
 export function Layout() {
@@ -69,7 +70,8 @@ export function Layout() {
 
       {/* Tab bar (celular) */}
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-white/5 bg-funeral/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-        {[...NAV, { para: '/ajustes', rotulo: 'Ajustes', Icone: Settings }].map(({ para, rotulo, Icone }) => (
+        {/* Ajustes saiu da barra (virou a engrenagem no cabeçalho) pra caber Estratégia */}
+        {NAV.map(({ para, rotulo, Icone }) => (
           <NavLink
             key={para}
             to={para}
@@ -93,8 +95,14 @@ export function Layout() {
 export function Cabecalho({ titulo, subtitulo, acoes }: { titulo: React.ReactNode; subtitulo?: string; acoes?: React.ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-col gap-2">
-        {subtitulo && <span className="rotulo">{subtitulo}</span>}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          {subtitulo ? <span className="rotulo">{subtitulo}</span> : <span />}
+          {/* celular: Ajustes fica aqui (a barra de baixo tem os 5 menus principais) */}
+          <NavLink to="/ajustes" aria-label="Ajustes" className="-mr-1 shrink-0 rounded-full p-1.5 text-cinza-claro hover:text-diagnostico sm:hidden">
+            <Settings size={18} />
+          </NavLink>
+        </div>
         {titulo}
       </div>
       {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}

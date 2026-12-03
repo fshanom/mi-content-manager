@@ -112,6 +112,66 @@ export interface Publicacao {
   miniatura_status: 'ok' | 'falhou' | null
 }
 
+/* ---------- Estratégia (guia de cada rede) ---------- */
+export type AbaEstrategia = 'geral' | 'instagram' | 'tiktok' | 'youtube'
+
+export interface CampoSecao {
+  chave: string
+  rotulo: string
+  /** markdown */
+  texto: string
+}
+
+export interface SecaoEstrategia {
+  id: string
+  aba: AbaEstrategia
+  secao: string
+  titulo: string
+  campos: CampoSecao[]
+  ordem: number
+  sugestao: boolean
+  editado_por: string | null
+  updated_at: string
+}
+
+export interface VersaoSecao {
+  id: string
+  secao_id: string
+  campos: CampoSecao[]
+  editado_por: string | null
+  editado_em: string
+  guardado_em: string
+}
+
+export interface FormatoTecnico {
+  id: string
+  rede: Rede
+  nome: string
+  formato_app: FormatoConteudo | null
+  proporcao: string | null
+  resolucao: string | null
+  duracao: string | null
+  fps: string | null
+  tamanho_max: string | null
+  zona_segura: string | null
+  observacoes: string | null
+  conferido_em: string | null
+  ordem: number
+  editado_por: string | null
+  updated_at: string
+}
+
+export interface PresetExportacao {
+  id: string
+  programa: string
+  tipo: 'vertical_curto' | 'horizontal_longo'
+  texto: string
+  resumo: string
+  ordem: number
+  editado_por: string | null
+  updated_at: string
+}
+
 export type TipoAnexo = 'bruto' | 'corte' | 'final' | 'capa' | 'legenda' | 'imagem' | 'outro'
 
 /** Material do conteúdo: um link (Drive, Dropbox…) ou uma imagem enviada (bucket privado "anexos"). */

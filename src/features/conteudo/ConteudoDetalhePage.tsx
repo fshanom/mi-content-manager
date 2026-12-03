@@ -10,6 +10,7 @@ import type { Conteudo } from '../../lib/tipos'
 import { CampoRoteiro, Material } from './Material'
 import { CheckRoteiroPronto } from './CheckRoteiroPronto'
 import { ComoGravar } from './ComoGravar'
+import { ComoExportar } from './ComoExportar'
 import { PublicacoesConteudo } from './Publicacoes'
 import { EditorReferencias } from './Referencias'
 
@@ -93,7 +94,7 @@ export function ConteudoDetalhePage() {
         ))}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-8">
           {/* fora de <label>: tem botão (Imagem) dentro */}
           <div className="flex flex-col gap-2">
@@ -142,6 +143,8 @@ export function ConteudoDetalhePage() {
             <h2 className="rotulo">Onde e quando sai</h2>
             <PublicacoesConteudo conteudo={original} />
           </section>
+
+          <ComoExportar conteudo={original} />
 
           <div className="flex items-center gap-2">
             <Botao

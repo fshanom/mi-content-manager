@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Anexo, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
+import type { Anexo, CampoSecao, FormatoTecnico, PresetExportacao, SecaoEstrategia, VersaoSecao, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
 import { reduzirImagem } from './imagens'
 import { format, subDays } from 'date-fns'
 
@@ -25,6 +25,9 @@ const TABELAS_REALTIME: Record<string, string[]> = {
   metas_gerais: ['meta-presenca'],
   stories: ['stories'],
   anexos: ['anexos'],
+  estrategia_secoes: ['estrategia'],
+  formatos_tecnicos: ['formatos'],
+  exportacao_presets: ['presets'],
 }
 
 export function useRealtime() {
@@ -486,6 +489,94 @@ export function useLinksAssinados(caminhos: string[]) {
       for (const d of data ?? []) if (d.path && d.signedUrl) links[d.path] = d.signedUrl
       return links
     },
+  })
+}
+
+/* ---------------- Estratégia (guia de cada rede) ---------------- */
+export function useSecoesEstrategia() {
+  return useQuery({
+    queryKey: ['estrategia'],
+    queryFn: () => ok<SecaoEstrategia[]>(supabase.from('estrategia_secoes').select('*').order('ordem')),
+  })
+}
+
+/** Erro de quando alguém salvou a mesma seção enquanto você editava. */
+export class ConflitoEdicao extends Error {
+  constructor() {
+    super('alguém salvou essa seção enquanto você editava')
+  }
+}
+
+/**
+ * Salva os campos da seção. Com `base` (o updated_at de quando a edição começou), só grava
+ * se ninguém mudou a seção nesse meio-tempo; senão lança ConflitoEdicao.
+ */
+export function useSalvarSecao() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, campos, base }: { id: string; campos: CampoSecao[]; base?: string }) => {
+      let q = supabase.from('estrategia_secoes').update({ campos }).eq('id', id)
+      if (base) q = q.eq('updated_at', base)
+      const { data, error } = await q.select()
+      if (error) throw new Error(error.message)
+      if (!data?.length) throw new ConflitoEdicao()
+      return data[0] as SecaoEstrategia
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['estrategia'] })
+      qc.invalidateQueries({ queryKey: ['versoes'] })
+    },
+  })
+}
+
+export function useVersoesSecao(secaoId: string | undefined) {
+  return useQuery({
+    queryKey: ['versoes', secaoId],
+    enabled: !!secaoId,
+    queryFn: () => ok<VersaoSecao[]>(supabase.from('estrategia_historico').select('*').eq('secao_id', secaoId!).order('guardado_em', { ascending: false }).limit(30)),
+  })
+}
+
+export function useFormatosTecnicos() {
+  return useQuery({
+    queryKey: ['formatos'],
+    queryFn: () => ok<FormatoTecnico[]>(supabase.from('formatos_tecnicos').select('*').order('ordem')),
+  })
+}
+
+export function useSalvarFormatoTecnico() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (f: Partial<FormatoTecnico> & { rede: FormatoTecnico['rede'] }) => {
+      const { id, editado_por: _e, updated_at: _u, ...dados } = f
+      const q = id ? supabase.from('formatos_tecnicos').update(dados).eq('id', id).select().single() : supabase.from('formatos_tecnicos').insert(dados).select().single()
+      return ok<FormatoTecnico>(q)
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['formatos'] }),
+  })
+}
+
+export function useExcluirFormatoTecnico() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => ok(supabase.from('formatos_tecnicos').delete().eq('id', id)),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['formatos'] }),
+  })
+}
+
+export function usePresetsExportacao() {
+  return useQuery({
+    queryKey: ['presets'],
+    queryFn: () => ok<PresetExportacao[]>(supabase.from('exportacao_presets').select('*').order('ordem')),
+  })
+}
+
+export function useSalvarPreset() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, texto, resumo }: { id: string; texto: string; resumo: string }) =>
+      ok<PresetExportacao>(supabase.from('exportacao_presets').update({ texto, resumo }).eq('id', id).select().single()),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['presets'] }),
   })
 }
 
