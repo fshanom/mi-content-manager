@@ -1,4 +1,4 @@
-import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusPublicacao, TipoAnexo, StatusDemanda, TipoEncontro } from './tipos'
+import type { FormatoConteudo, Plataforma, Prioridade, Rede, Situacao, StatusConteudo, StatusPublicacao, TipoAnexo, StatusDemanda, TipoEncontro } from './tipos'
 
 export const TIPOS_ENCONTRO: Record<TipoEncontro, { rotulo: string; cor: string; texto: string }> = {
   ensaio: { rotulo: 'Ensaio', cor: '#e8e3d1', texto: '#111314' },
@@ -61,6 +61,23 @@ export const TIPOS_ANEXO: { id: TipoAnexo; rotulo: string }[] = [
   { id: 'imagem', rotulo: 'Imagem' },
   { id: 'outro', rotulo: 'Outro' },
 ]
+
+export const SITUACOES: { id: Situacao; rotulo: string; dica: string }[] = [
+  { id: 'show', rotulo: 'Show', dica: 'no palco, ao vivo' },
+  { id: 'estudio', rotulo: 'Estúdio', dica: 'ensaio no estúdio, com os instrumentos' },
+  { id: 'informal', rotulo: 'Informal', dica: 'encontro informal' },
+  { id: 'individual', rotulo: 'Individual', dica: 'um integrante sozinho' },
+  { id: 'externo', rotulo: 'Externo', dica: 'em algum lugar, sem os instrumentos' },
+]
+
+/** No "Puxar ideia", o encontro já abre filtrado pelo que combina com ele (null = todas). */
+export const SITUACAO_DO_TIPO: Record<TipoEncontro, Situacao | null> = {
+  ensaio: 'estudio',
+  show: 'show',
+  reuniao: 'informal',
+  outro: 'informal',
+  gravacao: null,
+}
 
 /** Siglas curtas das redes (calendário e chips). */
 export const SIGLA_REDE: Record<Rede, string> = { instagram: 'IG', tiktok: 'TT', youtube: 'YT' }

@@ -33,6 +33,11 @@ insert into conteudos (titulo, descricao, formato, redes, status) values
   ('Bateria em 15 segundos', 'Trecho de bateria com corte seco no refrão.', 'video_curto', '{tiktok,instagram}', 'ideia'),
   ('Perguntas demais', 'Cada um responde uma pergunta difícil em uma frase.', 'video_curto', '{instagram}', 'ideia');
 
+-- Como gravar (exemplos)
+update conteudos set situacoes = '{estudio,informal}' where titulo like 'Como nasceu%';
+update conteudos set situacoes = '{estudio}', precisa_apoio = true where titulo = 'Bateria em 15 segundos';
+update conteudos set situacoes = '{informal,externo}' where titulo = 'Perguntas demais';
+
 -- Uma ideia aprovada já com roteiro pronto (exemplo)
 update conteudos set roteiro_pronto = true, roteiro_pronto_por = (select id from membros where apelido = 'Gabriel')
 where titulo like 'Como nasceu%';

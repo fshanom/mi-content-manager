@@ -1,3 +1,5 @@
+import clsx from 'clsx'
+import { Video } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Botao, Campo, GrupoCampo, Modal } from '../../components/ui'
@@ -31,6 +33,7 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
       fim: e.fim || null,
       local: e.local || null,
       notas: e.notas || null,
+      tem_apoio: !!e.tem_apoio,
     })
     aoFechar()
     if (!e.id) navegar(`/agenda/${salvo.id}`)
@@ -99,6 +102,20 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
         <Campo rotulo="Onde" className="col-span-2">
           <input className="campo" value={e.local ?? ''} onChange={(x) => set('local', x.target.value)} />
         </Campo>
+        <GrupoCampo rotulo="Filmagem" className="col-span-2">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!e.tem_apoio}
+            onClick={() => set('tem_apoio', !e.tem_apoio)}
+            className="flex items-center gap-3 text-left text-sm"
+          >
+            <span className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', e.tem_apoio ? 'bg-diagnostico' : 'bg-white/15')}>
+              <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-funeral transition-all', e.tem_apoio ? 'left-[18px]' : 'left-0.5')} />
+            </span>
+            <Video size={14} /> Vai ter alguém filmando
+          </button>
+        </GrupoCampo>
         <Campo rotulo="Notas" className="col-span-2">
           <textarea rows={3} className="campo" value={e.notas ?? ''} onChange={(x) => set('notas', x.target.value)} />
         </Campo>

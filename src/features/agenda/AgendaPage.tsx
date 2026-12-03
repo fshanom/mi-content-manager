@@ -34,7 +34,7 @@ export function AgendaPage() {
     const comRoteiro = new Set(conteudos.map((c) => c.encontro_id).filter(Boolean))
     const lista: EventInput[] = encontros.map((e) => ({
       id: e.id,
-      title: comRoteiro.has(e.id) && e.tipo !== 'gravacao' ? `🎬 ${e.titulo}` : e.titulo,
+      title: `${e.tem_apoio ? '🎥 ' : ''}${comRoteiro.has(e.id) && e.tipo !== 'gravacao' ? '🎬 ' : ''}${e.titulo}`,
       start: e.inicio,
       end: e.fim ?? undefined,
       color: TIPOS_ENCONTRO[e.tipo].cor,

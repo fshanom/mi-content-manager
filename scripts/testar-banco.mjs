@@ -291,6 +291,20 @@ const { data: rpEstranho } = await estranho.from('conteudos').update({ roteiro_p
 ok(!rpEstranho?.length, 'quem não é da banda não marca roteiro pronto')
 await filipe.from('conteudos').delete().eq('id', rp.id)
 
+// 13. Como gravar: apoio e situações
+const { data: cg } = await filipe.from('conteudos').insert({ titulo: 'Teste como gravar', redes: ['instagram'] }).select().single()
+ok(cg?.precisa_apoio === false && Array.isArray(cg.situacoes) && cg.situacoes.length === 0, 'conteúdo novo: dá no tripé e sem situação')
+const { data: cg2, error: erroCg } = await gabrielCli.from('conteudos').update({ precisa_apoio: true, situacoes: ['estudio', 'externo'] }).eq('id', cg.id).select().single()
+ok(!erroCg && cg2?.precisa_apoio && cg2.situacoes.join() === 'estudio,externo', `membro marca apoio e situações (${erroCg?.message ?? cg2?.situacoes})`)
+const { error: erroSit } = await filipe.from('conteudos').update({ situacoes: ['praia'] }).eq('id', cg.id)
+ok(!!erroSit, 'situação fora da lista é recusada')
+const { data: cgEstranho } = await estranho.from('conteudos').update({ precisa_apoio: false }).eq('id', cg.id).select()
+ok(!cgEstranho?.length, 'quem não é da banda não mexe')
+await filipe.from('conteudos').delete().eq('id', cg.id)
+const { data: encApoio } = await filipe.from('encontros').insert({ titulo: 'Ensaio com apoio', tipo: 'ensaio', inicio: new Date().toISOString(), tem_apoio: true }).select().single()
+ok(encApoio?.tem_apoio === true, 'encontro marca que vai ter alguém filmando')
+await filipe.from('encontros').delete().eq('id', encApoio.id)
+
 await admin.auth.admin.listUsers().then(({ data }) => Promise.all(data.users.filter((u) => u.email === 'estranho@exemplo.com').map((u) => admin.auth.admin.deleteUser(u.id))))
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.')
 process.exit(falhas ? 1 : 0)

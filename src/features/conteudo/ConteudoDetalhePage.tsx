@@ -9,6 +9,7 @@ import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
 import { CampoRoteiro, Material } from './Material'
 import { CheckRoteiroPronto } from './CheckRoteiroPronto'
+import { ComoGravar } from './ComoGravar'
 import { PublicacoesConteudo } from './Publicacoes'
 import { EditorReferencias } from './Referencias'
 
@@ -130,6 +131,11 @@ export function ConteudoDetalhePage() {
                 Ver roteiro do dia →
               </Link>
             )}
+          </div>
+
+          <div className="card flex flex-col gap-3 p-4">
+            <h2 className="rotulo">Como gravar</h2>
+            <ComoGravar conteudo={original} />
           </div>
 
           <section className="card flex flex-col gap-3 p-4">

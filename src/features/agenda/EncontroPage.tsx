@@ -2,20 +2,21 @@ import { DndContext, PointerSensor, TouchSensor, closestCenter, useSensor, useSe
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import clsx from 'clsx'
-import { ArrowLeft, Check, ChevronDown, Clapperboard, GripVertical, MapPin, Pencil, Plus, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, Clapperboard, GripVertical, MapPin, Pencil, Plus, Video, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar, Botao, Chip, Modal, Vazio } from '../../components/ui'
-import { FORMATOS, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
-import { useConteudos, useDemandas, useEncontros, useMarcarDemandaNoEncontro, useMembros, useSalvarConteudo } from '../../lib/dados'
+import { FORMATOS, SITUACAO_DO_TIPO, SITUACOES, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
+import { useConteudos, useDemandas, useEncontros, useMarcarDemandaNoEncontro, useMembros, useSalvarConteudo, useSalvarEncontro } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
-import type { Conteudo } from '../../lib/tipos'
+import type { Conteudo, Encontro, Situacao } from '../../lib/tipos'
 import { CardDemanda } from '../demandas/DemandasPage'
 import { DemandaForm } from '../demandas/DemandaForm'
 import { EncontroForm } from './EncontroForm'
 import type { Demanda } from '../../lib/tipos'
 import { MiniaturasReferencias } from '../conteudo/Referencias'
 import { TagRoteiro } from '../conteudo/TagRoteiro'
+import { TagsGravacao } from '../conteudo/ComoGravar'
 
 export function EncontroPage() {
   const { id } = useParams()
@@ -77,6 +78,11 @@ export function EncontroPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Chip style={{ background: tipo.cor, color: tipo.texto, borderColor: tipo.cor }}>{tipo.rotulo}</Chip>
+            {e.tem_apoio && (
+              <Chip className="!border-anedonia/60 !text-diagnostico">
+                <Video size={11} /> com apoio
+              </Chip>
+            )}
             {noRoteiro > 0 && e.tipo !== 'gravacao' && (
               <Chip className="!border-anedonia/60 !text-diagnostico">
                 <Clapperboard size={11} /> vai gravar {noRoteiro}
@@ -94,18 +100,21 @@ export function EncontroPage() {
             </p>
           )}
         </div>
-        <Botao variante="secundario" onClick={() => setEditando(true)}>
-          <Pencil size={13} /> Editar
-        </Botao>
+        <div className="flex flex-col items-end gap-3">
+          <Botao variante="secundario" onClick={() => setEditando(true)}>
+            <Pencil size={13} /> Editar
+          </Botao>
+          <InterruptorApoio encontro={e} />
+        </div>
       </header>
 
       {e.notas && <p className="card mb-8 whitespace-pre-wrap p-4 text-sm text-cinza-claro">{e.notas}</p>}
 
       {/* encontro sem roteiro: convite discreto pra aproveitar e gravar */}
-      {!roteiroCompleto && <RoteiroGravacao encontroId={e.id} compacto />}
+      {!roteiroCompleto && <RoteiroGravacao encontro={e} compacto />}
 
       <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
-        {roteiroCompleto ? <RoteiroGravacao encontroId={e.id} /> : <div className="hidden lg:block" />}
+        {roteiroCompleto ? <RoteiroGravacao encontro={e} /> : <div className="hidden lg:block" />}
 
         <section className={clsx('flex flex-col gap-6', !roteiroCompleto && 'lg:col-start-1 lg:row-start-1')}>
           <div>
@@ -155,7 +164,8 @@ export function EncontroPage() {
 /* ------------------------------------------------------------------ */
 /* Roteiro do dia de gravação: escolher ideias, ordenar, marcar gravado */
 /* ------------------------------------------------------------------ */
-function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string; compacto?: boolean }) {
+function RoteiroGravacao({ encontro, compacto = false }: { encontro: Encontro; compacto?: boolean }) {
+  const encontroId = encontro.id
   const { data: conteudos = [] } = useConteudos()
   const { data: membros = [] } = useMembros()
   const salvar = useSalvarConteudo()
@@ -168,6 +178,7 @@ function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string;
   )
   const gravados = roteiro.filter((c) => c.status !== 'agendada').length
   const prontos = roteiro.filter((c) => c.roteiro_pronto).length
+  const comApoio = roteiro.filter((c) => c.precisa_apoio).length
 
   const reordenar = (ev: DragEndEvent) => {
     if (!ev.over || ev.active.id === ev.over.id) return
@@ -181,10 +192,11 @@ function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string;
   const alternarGravado = (c: Conteudo) => salvar.mutate({ id: c.id, status: c.status === 'agendada' ? 'gravada' : 'agendada' })
   const tirar = (c: Conteudo) => salvar.mutate({ id: c.id, encontro_id: null, ordem_gravacao: null })
 
-  const escolher = (
+  const escolher = escolhendo && (
     <EscolherIdeias
-      aberto={escolhendo}
+      aberto
       aoFechar={() => setEscolhendo(false)}
+      encontro={encontro}
       disponiveis={conteudos.filter((c) => !c.encontro_id && (c.status === 'ideia' || c.status === 'aprovada'))}
       aoEscolher={(ids) => {
         ids.forEach((id, i) => salvar.mutate({ id, encontro_id: encontroId, ordem_gravacao: roteiro.length + i + 1 }))
@@ -213,6 +225,7 @@ function RoteiroGravacao({ encontroId, compacto = false }: { encontroId: string;
           {roteiro.length > 0 && (
             <span className="ml-2 normal-case tracking-normal text-cinza-escuro">
               · {prontos} roteiro{prontos === 1 ? '' : 's'} pronto{prontos === 1 ? '' : 's'}
+              {comApoio > 0 && ` · ${comApoio} precisa${comApoio === 1 ? '' : 'm'} de apoio`}
             </span>
           )}
         </h2>
@@ -256,6 +269,7 @@ function ItemRoteiro({ c, n, membro, aoMarcar, aoTirar }: { c: Conteudo; n: numb
         <div className="mt-1 flex items-center gap-2">
           <Chip>{rotuloDe(FORMATOS, c.formato)}</Chip>
           {!gravado && <TagRoteiro c={c} sempre />}
+          <TagsGravacao c={c} />
           {gravado && c.status !== 'gravada' && <Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip>}
           <Avatar membro={membro} tamanho={18} />
         </div>
@@ -277,13 +291,35 @@ function ItemRoteiro({ c, n, membro, aoMarcar, aoTirar }: { c: Conteudo; n: numb
   )
 }
 
-function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto: boolean; aoFechar: () => void; disponiveis: Conteudo[]; aoEscolher: (ids: string[]) => void }) {
+function EscolherIdeias({
+  aberto,
+  aoFechar,
+  disponiveis,
+  aoEscolher,
+  encontro,
+}: {
+  aberto: boolean
+  aoFechar: () => void
+  disponiveis: Conteudo[]
+  aoEscolher: (ids: string[]) => void
+  encontro: Encontro
+}) {
   const [marcados, setMarcados] = useState<string[]>([])
+  // abre já filtrado pelo que combina com o encontro (dá pra trocar): Ensaio → Estúdio, Show → Show…
+  // (o componente só monta quando abre, então o filtro vale desde o primeiro quadro)
+  const [situacao, setSituacao] = useState<Situacao | ''>(() => SITUACAO_DO_TIPO[encontro.tipo] ?? '')
+  const [apoio, setApoio] = useState<'' | 'apoio' | 'tripe'>(() => (encontro.tem_apoio ? 'apoio' : ''))
+
   const alternar = (id: string) => setMarcados((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))
-  // aprovadas primeiro
   // roteiro pronto primeiro (dá pra gravar sem improviso), depois aprovadas, depois ideias
   const peso = (c: Conteudo) => (c.roteiro_pronto ? 0 : 2) + (c.status === 'aprovada' ? 0 : 1)
-  const lista = [...disponiveis].sort((a, b) => peso(a) - peso(b))
+  const lista = disponiveis
+    .filter((c) => (!situacao || c.situacoes.includes(situacao)) && (!apoio || (apoio === 'apoio') === c.precisa_apoio))
+    .sort((a, b) => peso(a) - peso(b))
+  const precisamApoio = disponiveis.filter((c) => marcados.includes(c.id) && c.precisa_apoio).length
+
+  const filtroBotao = (ativo: boolean) =>
+    clsx('rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em]', ativo ? 'border-diagnostico bg-diagnostico text-funeral' : 'border-white/10 text-cinza-claro hover:text-diagnostico')
 
   return (
     <Modal
@@ -305,8 +341,40 @@ function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto:
         </Botao>
       }
     >
-      {lista.length === 0 ? (
+      <div className="mb-3 flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Onde grava">
+          <button type="button" aria-pressed={!situacao} onClick={() => setSituacao('')} className={filtroBotao(!situacao)}>
+            Todos
+          </button>
+          {SITUACOES.map((s) => (
+            <button key={s.id} type="button" title={s.dica} aria-pressed={situacao === s.id} onClick={() => setSituacao(s.id)} className={filtroBotao(situacao === s.id)}>
+              {s.rotulo}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filmagem">
+          {([
+            ['', 'Qualquer filmagem'],
+            ['apoio', '🎥 Precisa de apoio'],
+            ['tripe', 'Dá no tripé'],
+          ] as const).map(([id, rotulo]) => (
+            <button key={id || 'todas'} type="button" aria-pressed={apoio === id} onClick={() => setApoio(id)} className={filtroBotao(apoio === id)}>
+              {rotulo}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {precisamApoio > 0 && !encontro.tem_apoio && (
+        <p role="alert" className="mb-3 rounded-xl border border-[#d8a59a]/40 px-3 py-2 text-xs text-[#d8a59a]">
+          {precisamApoio === 1 ? 'Essa precisa' : `${precisamApoio} precisam`} de alguém filmando, e esse encontro não tem apoio marcado. Dá pra adicionar mesmo assim.
+        </p>
+      )}
+
+      {disponiveis.length === 0 ? (
         <Vazio>Nenhuma ideia livre no banco. Cadastra uma pelo “+”.</Vazio>
+      ) : lista.length === 0 ? (
+        <Vazio>Nada com esse filtro. Toca em “Todos” pra ver as outras.</Vazio>
       ) : (
         <ul className="flex flex-col gap-2">
           {lista.map((c) => (
@@ -320,10 +388,11 @@ function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto:
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm">{c.titulo}</span>
-                  <span className="mt-1 flex gap-2">
+                  <span className="mt-1 flex flex-wrap items-center gap-2">
                     <Chip>{rotuloDe(STATUS_CONTEUDO, c.status)}</Chip>
                     <Chip>{rotuloDe(FORMATOS, c.formato)}</Chip>
                     <TagRoteiro c={c} />
+                    <TagsGravacao c={c} />
                   </span>
                 </span>
                 <MiniaturasReferencias refs={c.referencias ?? []} />
@@ -333,5 +402,25 @@ function EscolherIdeias({ aberto, aoFechar, disponiveis, aoEscolher }: { aberto:
         </ul>
       )}
     </Modal>
+  )
+}
+
+/** "Vai ter alguém filmando": salva na hora. Com ele ligado, o "Puxar ideia" prioriza os que precisam de apoio. */
+function InterruptorApoio({ encontro }: { encontro: Encontro }) {
+  const salvar = useSalvarEncontro()
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={encontro.tem_apoio}
+      disabled={salvar.isPending}
+      onClick={() => salvar.mutate({ id: encontro.id, tem_apoio: !encontro.tem_apoio })}
+      className="flex items-center gap-2 text-xs text-cinza-claro"
+    >
+      <span className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', encontro.tem_apoio ? 'bg-diagnostico' : 'bg-white/15')}>
+        <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-funeral transition-all', encontro.tem_apoio ? 'left-[18px]' : 'left-0.5')} />
+      </span>
+      <Video size={13} /> Vai ter alguém filmando
+    </button>
   )
 }

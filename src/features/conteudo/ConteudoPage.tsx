@@ -6,15 +6,16 @@ import { Cabecalho } from '../../components/Layout'
 import { Kanban } from '../../components/kanban/Kanban'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Alternador, Avatar, Botao, Chip, Selecao, Vazio } from '../../components/ui'
-import { FORMATOS, REDES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
+import { FORMATOS, REDES, SITUACOES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
 import { useConteudos, useEncontros, useMembros, useResumoAnexos, useSalvarConteudo } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
 import { proximaData } from '../../lib/publicacoes'
-import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo } from '../../lib/tipos'
+import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, Situacao, StatusConteudo } from '../../lib/tipos'
 import { CapturaRapida } from './CapturaRapida'
 import { Ritmo } from './Ritmo'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
 import { TagRoteiro } from './TagRoteiro'
+import { TagsGravacao } from './ComoGravar'
 
 type Visao = 'kanban' | 'lista' | 'cronograma'
 const COLUNAS = STATUS_CONTEUDO.filter((s) => s.id !== 'descartada')
@@ -30,8 +31,10 @@ export function ConteudoPage() {
   const navegar = useNavigate()
   const [capturando, setCapturando] = useState(false)
   const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-conteudo') as Visao) || 'kanban')
-  const [filtro, setFiltro] = useState<{ formato: FormatoConteudo | ''; rede: Rede | ''; status: StatusConteudo | ''; resp: string; busca: string; roteiro: 'pronto' | 'a_fazer' | '' }>({
+  const [filtro, setFiltro] = useState<{ formato: FormatoConteudo | ''; rede: Rede | ''; status: StatusConteudo | ''; resp: string; busca: string; roteiro: 'pronto' | 'a_fazer' | ''; filmagem: 'apoio' | 'tripe' | ''; onde: Situacao | '' }>({
     roteiro: '',
+    filmagem: '',
+    onde: '',
     formato: '',
     rede: '',
     status: '',
@@ -53,6 +56,8 @@ export function ConteudoPage() {
           (!filtro.status || c.status === filtro.status) &&
           (!filtro.resp || c.responsavel_id === filtro.resp) &&
           (!filtro.roteiro || (filtro.roteiro === 'pronto') === c.roteiro_pronto) &&
+          (!filtro.filmagem || (filtro.filmagem === 'apoio') === c.precisa_apoio) &&
+          (!filtro.onde || c.situacoes.includes(filtro.onde)) &&
           (!filtro.busca || `${c.titulo} ${c.descricao ?? ''}`.toLowerCase().includes(filtro.busca.toLowerCase())),
       ),
     [conteudos, filtro],
@@ -93,6 +98,17 @@ export function ConteudoPage() {
           ]}
           vazio="Todo roteiro"
         />
+        <Selecao
+          className="!w-auto"
+          valor={filtro.filmagem}
+          aoMudar={(v) => setFiltro({ ...filtro, filmagem: v })}
+          opcoes={[
+            { id: 'apoio', rotulo: '🎥 Precisa de apoio' },
+            { id: 'tripe', rotulo: 'Dá no tripé' },
+          ]}
+          vazio="Toda filmagem"
+        />
+        <Selecao className="!w-auto" valor={filtro.onde} aoMudar={(v) => setFiltro({ ...filtro, onde: v })} opcoes={SITUACOES} vazio="Grava em qualquer lugar" />
         {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
       </div>
 
@@ -138,6 +154,7 @@ export function CardConteudo({ c, membro, encontro, anexos, aoAbrir }: { c: Cont
         )}
         {proximaData(c) && <Chip>↗ {fmt(dataLocal(proximaData(c)!), 'dd/MM')}</Chip>}
         <TagRoteiro c={c} />
+        <TagsGravacao c={c} />
         {anexos?.final && <Chip className="!border-diagnostico/50 !text-diagnostico">Final</Chip>}
         {anexos && anexos.total > 0 && (
           <span className="flex items-center gap-0.5 text-[11px] text-cinza-escuro" title={`${anexos.total} anexo(s)`}>
@@ -168,10 +185,10 @@ function ListaConteudos({
   const ordenados = [...conteudos].sort((a, b) => peso[a.status] - peso[b.status] || b.created_at.localeCompare(a.created_at))
   return (
     <div className="card overflow-x-auto">
-      <table className="w-full min-w-[720px] text-sm">
+      <table className="w-full min-w-[900px] text-sm">
         <thead className="border-b border-white/5">
           <tr>
-            {['Conteúdo', 'Status', 'Roteiro', 'Formato', 'Redes', 'Gravação', 'Publicação', 'Quem'].map((h) => (
+            {['Conteúdo', 'Status', 'Roteiro', '🎥', 'Onde', 'Formato', 'Redes', 'Gravação', 'Publicação', 'Quem'].map((h) => (
               <th key={h} className="rotulo px-3 py-2 text-left">
                 {h}
               </th>
@@ -194,6 +211,10 @@ function ListaConteudos({
                 <td className={clsx('px-3 py-3', c.roteiro_pronto ? 'text-diagnostico' : 'text-cinza-escuro')} aria-label={c.roteiro_pronto ? 'roteiro pronto' : 'roteiro a fazer'}>
                   {c.roteiro_pronto ? '✓' : '—'}
                 </td>
+                <td className="px-3 py-3" aria-label={c.precisa_apoio ? 'precisa de apoio' : 'dá no tripé'}>
+                  {c.precisa_apoio ? '🎥' : <span className="text-cinza-escuro">—</span>}
+                </td>
+                <td className="px-3 py-3 text-xs text-cinza-claro">{SITUACOES.filter((s) => c.situacoes.includes(s.id)).map((s) => s.rotulo).join(', ') || '—'}</td>
                 <td className="px-3 py-3 text-cinza-claro">{rotuloDe(FORMATOS, c.formato)}</td>
                 <td className="px-3 py-3">
                   <span className="flex gap-1.5 text-cinza-claro">{c.redes.map((r) => <IconePlataforma key={r} p={r} />)}</span>

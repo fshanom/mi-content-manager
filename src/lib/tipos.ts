@@ -5,6 +5,8 @@ export type FormatoConteudo = 'video_curto' | 'video_longo' | 'carrossel' | 'fot
 export type StatusConteudo = 'ideia' | 'aprovada' | 'agendada' | 'gravada' | 'em_edicao' | 'publicada' | 'descartada'
 export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
 export type Rede = 'instagram' | 'tiktok' | 'youtube'
+/** Em que situação dá pra gravar o conteúdo. */
+export type Situacao = 'show' | 'estudio' | 'informal' | 'individual' | 'externo'
 export type StatusPublicacao = 'planejada' | 'publicada' | 'pulada'
 
 export interface Membro {
@@ -24,6 +26,8 @@ export interface Encontro {
   fim: string | null
   local: string | null
   notas: string | null
+  /** vai ter alguém filmando junto */
+  tem_apoio: boolean
   criado_por: string | null
   created_at: string
 }
@@ -86,6 +90,9 @@ export interface Conteudo {
   roteiro_pronto: boolean
   roteiro_pronto_em: string | null
   roteiro_pronto_por: string | null
+  /** precisa de alguém filmando (não dá no tripé) */
+  precisa_apoio: boolean
+  situacoes: Situacao[]
   link_publicado: string | null
   created_at: string
   referencias?: Referencia[]
