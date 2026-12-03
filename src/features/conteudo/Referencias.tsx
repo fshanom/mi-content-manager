@@ -1,8 +1,8 @@
-import { ExternalLink, Link2, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ExternalLink, ImagePlus, Link2, Play, Trash2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { Botao } from '../../components/ui'
 import { detectarPlataforma } from '../../lib/constantes'
-import { buscarPrevia, useExcluirReferencia, useSalvarReferencia } from '../../lib/dados'
+import { chamarPrevia, useExcluirReferencia, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
 import type { Plataforma, Referencia } from '../../lib/tipos'
 
 /** Ícones das redes, desenhados em traço simples para combinar com o resto. */
@@ -52,11 +52,15 @@ export function MiniaturasReferencias({ refs, max = 3 }: { refs: Referencia[]; m
   )
 }
 
-/** Cria uma referência buscando a prévia (TikTok/YouTube) quando der. */
+/**
+ * Cria a referência e pede pro servidor buscar a capa (que fica guardada no app), o título e o player.
+ * Não espera a capa: ela chega pelo realtime alguns segundos depois.
+ */
 export async function criarReferencia(salvar: ReturnType<typeof useSalvarReferencia>['mutateAsync'], conteudoId: string, url: string, nota?: string) {
   const plataforma = detectarPlataforma(url)
-  const previa = plataforma === 'tiktok' || plataforma === 'youtube' ? await buscarPrevia(url) : { titulo: null, thumbnail_url: null }
-  return salvar({ conteudo_id: conteudoId, url, plataforma, nota: nota || null, ...previa })
+  const ref = await salvar({ conteudo_id: conteudoId, url, plataforma, nota: nota || null })
+  if (plataforma !== 'outro') chamarPrevia({ referencia_id: ref.id }).catch(() => {})
+  return ref
 }
 
 /** Lista editável de referências no detalhe do conteúdo. */
@@ -83,31 +87,7 @@ export function EditorReferencias({ conteudoId, refs }: { conteudoId: string; re
   return (
     <div className="flex flex-col gap-3">
       {refs.map((r) => (
-        <div key={r.id} className="card flex gap-3 p-3">
-          {r.thumbnail_url ? (
-            <img src={r.thumbnail_url} alt="" referrerPolicy="no-referrer" className="h-20 w-14 shrink-0 rounded-lg object-cover" />
-          ) : (
-            <span className="flex h-20 w-14 shrink-0 items-center justify-center rounded-lg bg-funeral-3 text-cinza-claro">
-              <IconePlataforma p={r.plataforma} size={20} />
-            </span>
-          )}
-          <div className="min-w-0 flex-1">
-            <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm hover:underline">
-              <IconePlataforma p={r.plataforma} />
-              <span className="truncate">{r.titulo || r.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
-              <ExternalLink size={12} className="shrink-0 text-cinza-escuro" />
-            </a>
-            <input
-              defaultValue={r.nota ?? ''}
-              placeholder="O que chamou atenção nessa referência?"
-              onBlur={(e) => e.target.value !== (r.nota ?? '') && salvar.mutate({ id: r.id, nota: e.target.value || null })}
-              className="mt-2 w-full bg-transparent text-sm text-cinza-claro placeholder:text-cinza-escuro focus:outline-none"
-            />
-          </div>
-          <button onClick={() => excluir.mutate(r.id)} aria-label="Remover referência" className="self-start text-cinza-escuro hover:text-[#d8a59a]">
-            <Trash2 size={15} />
-          </button>
-        </div>
+        <ItemReferencia key={r.id} r={r} aoExcluir={() => excluir.mutate(r.id)} aoSalvarNota={(nota) => salvar.mutate({ id: r.id, nota })} />
       ))}
 
       <form onSubmit={adicionar} className="flex flex-col gap-2 sm:flex-row">
@@ -117,6 +97,127 @@ export function EditorReferencias({ conteudoId, refs }: { conteudoId: string; re
           {salvando ? '…' : 'Adicionar'}
         </Botao>
       </form>
+    </div>
+  )
+}
+
+/** Uma referência: capa (guardada no app), título, nota, "Ver aqui" e "Trocar capa". */
+function ItemReferencia({ r, aoExcluir, aoSalvarNota }: { r: Referencia; aoExcluir: () => void; aoSalvarNota: (nota: string | null) => void }) {
+  const trocar = useTrocarCapa()
+  const seletor = useRef<HTMLInputElement>(null)
+  const [vendo, setVendo] = useState(false)
+  const [erro, setErro] = useState('')
+  const [quebrou, setQuebrou] = useState(false)
+  // recém-criada: o servidor ainda está buscando a capa
+  const buscando = !r.thumbnail_url && !r.miniatura_status && r.plataforma !== 'outro' && Date.now() - new Date(r.created_at).getTime() < 60_000
+  const semCapa = !r.thumbnail_url || quebrou
+
+  return (
+    <div className="card flex gap-3 p-3">
+      <button
+        type="button"
+        onClick={() => (r.embed_url ? setVendo(true) : window.open(r.url, '_blank'))}
+        aria-label={r.embed_url ? 'Ver aqui' : 'Abrir'}
+        className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-funeral-3 text-cinza-claro"
+      >
+        {!semCapa ? (
+          <img src={r.thumbnail_url!} alt="" referrerPolicy="no-referrer" onError={() => setQuebrou(true)} className="h-full w-full object-cover" />
+        ) : (
+          <span className={buscando ? 'flex h-full w-full animate-pulse items-center justify-center' : 'flex h-full w-full items-center justify-center'}>
+            <IconePlataforma p={r.plataforma} size={20} />
+          </span>
+        )}
+        {r.embed_url && (
+          <span className="absolute bottom-1 right-1 rounded-full bg-black/60 p-1 text-diagnostico">
+            <Play size={10} fill="currentColor" />
+          </span>
+        )}
+      </button>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm hover:underline">
+          <IconePlataforma p={r.plataforma} />
+          <span className="truncate">{r.titulo || r.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+          <ExternalLink size={12} className="shrink-0 text-cinza-escuro" />
+        </a>
+        <input
+          defaultValue={r.nota ?? ''}
+          placeholder="O que chamou atenção nessa referência?"
+          onBlur={(e) => e.target.value !== (r.nota ?? '') && aoSalvarNota(e.target.value || null)}
+          className="w-full bg-transparent text-sm text-cinza-claro placeholder:text-cinza-escuro focus:outline-none"
+        />
+        <div className="flex flex-wrap items-center gap-3 text-xs text-cinza-claro">
+          {r.embed_url && (
+            <button onClick={() => setVendo(true)} className="flex items-center gap-1 hover:text-diagnostico">
+              <Play size={12} /> Ver aqui
+            </button>
+          )}
+          {buscando ? (
+            <span className="text-cinza-escuro">Buscando capa…</span>
+          ) : (
+            <button onClick={() => seletor.current?.click()} disabled={trocar.isPending} className="flex items-center gap-1 hover:text-diagnostico">
+              <ImagePlus size={12} /> {trocar.isPending ? 'Enviando…' : semCapa ? 'Pôr capa (print)' : 'Trocar capa'}
+            </button>
+          )}
+          {r.miniatura_status === 'falhou' && semCapa && <span className="text-cinza-escuro">não deu pra pegar a capa sozinho</span>}
+          <input
+            ref={seletor}
+            type="file"
+            accept="image/*"
+            hidden
+            aria-label="Escolher capa"
+            onChange={async (e) => {
+              const f = e.target.files?.[0]
+              e.target.value = ''
+              if (!f) return
+              setErro('')
+              try {
+                await trocar.mutateAsync({ referenciaId: r.id, arquivo: f })
+                setQuebrou(false)
+              } catch (err) {
+                setErro(err instanceof Error ? err.message : String(err))
+              }
+            }}
+          />
+        </div>
+        {erro && <p className="text-xs text-[#d8a59a]">Não deu pra trocar a capa: {erro}</p>}
+      </div>
+      <button onClick={aoExcluir} aria-label="Remover referência" className="self-start text-cinza-escuro hover:text-[#d8a59a]">
+        <Trash2 size={15} />
+      </button>
+      {vendo && r.embed_url && <JanelaPlayer r={r} aoFechar={() => setVendo(false)} />}
+    </div>
+  )
+}
+
+/** Player oficial (YouTube sem cookies, TikTok, Instagram) numa janela dentro do app. */
+function JanelaPlayer({ r, aoFechar }: { r: Referencia; aoFechar: () => void }) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && aoFechar()
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [aoFechar])
+  const vertical = r.plataforma !== 'youtube' || /\/shorts\//.test(r.url)
+  return (
+    <div role="dialog" aria-label="Ver referência" className="fixed inset-0 z-50 flex flex-col bg-black/90" onClick={aoFechar}>
+      <div className="flex items-center gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-sm text-cinza-claro" onClick={(e) => e.stopPropagation()}>
+        <IconePlataforma p={r.plataforma} />
+        <span className="min-w-0 flex-1 truncate">{r.titulo || r.url}</span>
+        <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-diagnostico">
+          <ExternalLink size={14} /> Abrir no app
+        </a>
+        <button onClick={aoFechar} aria-label="Fechar" className="text-diagnostico">
+          <X size={22} />
+        </button>
+      </div>
+      <div className="flex min-h-0 flex-1 items-center justify-center p-3" onClick={(e) => e.stopPropagation()}>
+        <iframe
+          src={r.embed_url!}
+          title="Player da referência"
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+          allowFullScreen
+          className={vertical ? 'aspect-[9/16] h-full max-h-[82dvh] max-w-full rounded-lg border-0 bg-funeral' : 'aspect-video w-full max-w-4xl rounded-lg border-0 bg-funeral'}
+        />
+      </div>
     </div>
   )
 }

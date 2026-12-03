@@ -61,7 +61,11 @@ export interface Referencia {
   url: string
   plataforma: Plataforma
   titulo: string | null
+  /** capa guardada no app (bucket "miniaturas") ou, nas antigas, o link original */
   thumbnail_url: string | null
+  /** player pro "Ver aqui" */
+  embed_url: string | null
+  miniatura_status: 'ok' | 'falhou' | null
   nota: string | null
   created_at: string
 }
@@ -93,6 +97,8 @@ export interface Publicacao {
   publicada_em: string | null
   link: string | null
   status: StatusPublicacao
+  miniatura_url: string | null
+  miniatura_status: 'ok' | 'falhou' | null
 }
 
 export type TipoAnexo = 'bruto' | 'corte' | 'final' | 'capa' | 'legenda' | 'imagem' | 'outro'

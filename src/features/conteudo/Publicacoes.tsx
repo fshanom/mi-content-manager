@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { REDES, STATUS_PUBLICACAO } from '../../lib/constantes'
-import { useSalvarConteudo, useSalvarPublicacao } from '../../lib/dados'
+import { chamarPrevia, useSalvarConteudo, useSalvarPublicacao } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
 import type { Conteudo, Publicacao, Rede, StatusPublicacao } from '../../lib/tipos'
 import { IconePlataforma } from './Referencias'
@@ -97,7 +97,15 @@ export function PublicacoesConteudo({ conteudo }: { conteudo: Conteudo }) {
                 <label className="flex flex-col gap-1">
                   <span className="rotulo !text-[10px]">Link</span>
                   <span className="flex gap-2">
-                    <LinkPublicacao valor={p.link} aoSalvar={(link) => mudar(p, { link })} />
+                    {p.miniatura_url && <img src={p.miniatura_url} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
+                    <LinkPublicacao
+                      valor={p.link}
+                      aoSalvar={async (link) => {
+                        await mudar(p, { link, miniatura_url: null, miniatura_status: null })
+                        // capa do post (guardada no app); chega pelo realtime
+                        if (link) chamarPrevia({ publicacao_id: p.id }).catch(() => {})
+                      }}
+                    />
                     {p.link && (
                       <a href={p.link} target="_blank" rel="noreferrer" className="flex items-center text-cinza-claro hover:text-diagnostico" aria-label="Abrir post">
                         <ExternalLink size={16} />

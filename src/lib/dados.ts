@@ -13,24 +13,35 @@ async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string }
 }
 
 /* ---------------- Realtime: invalida o cache quando alguém da banda muda algo ---------------- */
+/** Tabela → o que invalidar quando ela muda. Toda tabela aqui precisa estar na publicação supabase_realtime. */
+const TABELAS_REALTIME: Record<string, string[]> = {
+  encontros: ['encontros'],
+  demandas: ['demandas'],
+  demanda_notas: ['notas'],
+  conteudos: ['conteudos'],
+  referencias: ['conteudos'],
+  publicacoes: ['conteudos'],
+  metas_conteudo: ['metas'],
+  metas_gerais: ['meta-presenca'],
+  stories: ['stories'],
+  anexos: ['anexos'],
+}
+
 export function useRealtime() {
   const qc = useQueryClient()
   useEffect(() => {
-    const canal = supabase
-      .channel('mudancas-banda')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'encontros' }, () => qc.invalidateQueries({ queryKey: ['encontros'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'demandas' }, () => qc.invalidateQueries({ queryKey: ['demandas'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'demanda_notas' }, () => qc.invalidateQueries({ queryKey: ['notas'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conteudos' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'referencias' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'publicacoes' }, () => qc.invalidateQueries({ queryKey: ['conteudos'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_conteudo' }, () => qc.invalidateQueries({ queryKey: ['metas'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_gerais' }, () => qc.invalidateQueries({ queryKey: ['meta-presenca'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, () => qc.invalidateQueries({ queryKey: ['stories'] }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'anexos' }, () => qc.invalidateQueries({ queryKey: ['anexos'] }))
-      .subscribe()
+    // Um canal por tabela: se uma tabela não estiver na publicação, o Supabase recusa só aquele
+    // canal (antes, um canal único caía inteiro e nenhuma atualização chegava).
+    const canais = Object.entries(TABELAS_REALTIME).map(([tabela, chave]) =>
+      supabase
+        .channel(`mudancas-${tabela}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => qc.invalidateQueries({ queryKey: chave }))
+        .subscribe((status, erro) => {
+          if (status === 'CHANNEL_ERROR') console.warn(`realtime: ${tabela} não assinou`, erro?.message)
+        }),
+    )
     return () => {
-      supabase.removeChannel(canal)
+      canais.forEach((c) => supabase.removeChannel(c))
     }
   }, [qc])
 }
@@ -227,19 +238,35 @@ export function useExcluirConteudo() {
 }
 
 /* ---------------- Referências ---------------- */
-export interface Previa {
-  titulo: string | null
-  thumbnail_url: string | null
+/**
+ * Chama /api/previa com o login: busca capa (e guarda no app), título e player.
+ * Corpo: { referencia_id } | { publicacao_id } | { lote: true } | { resetar_falhas: true }.
+ */
+export async function chamarPrevia<T = unknown>(corpo: Record<string, unknown>): Promise<T> {
+  const { data } = await supabase.auth.getSession()
+  const r = await fetch('/api/previa', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${data.session?.access_token ?? ''}`, 'content-type': 'application/json' },
+    body: JSON.stringify(corpo),
+  })
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.erro ?? `erro ${r.status}`)
+  return (await r.json()) as T
 }
 
-export async function buscarPrevia(url: string): Promise<Previa> {
-  try {
-    const r = await fetch(`/api/preview?url=${encodeURIComponent(url)}`)
-    if (!r.ok) return { titulo: null, thumbnail_url: null }
-    return (await r.json()) as Previa
-  } catch {
-    return { titulo: null, thumbnail_url: null }
-  }
+/** Capa manual ("Trocar capa"): reduz o print e guarda no bucket público "miniaturas". */
+export function useTrocarCapa() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ referenciaId, arquivo }: { referenciaId: string; arquivo: File }) => {
+      const { blob, extensao } = await reduzirImagem(arquivo, 480, 0.85)
+      const caminho = `capas/${referenciaId}/${crypto.randomUUID()}.${extensao}`
+      const { error } = await supabase.storage.from('miniaturas').upload(caminho, blob, { contentType: blob.type || 'image/jpeg' })
+      if (error) throw new Error(error.message)
+      const url = supabase.storage.from('miniaturas').getPublicUrl(caminho).data.publicUrl
+      return ok(supabase.from('referencias').update({ thumbnail_url: url, miniatura_status: 'ok' }).eq('id', referenciaId).select().single())
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+  })
 }
 
 export function useSalvarReferencia() {

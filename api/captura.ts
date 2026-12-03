@@ -17,11 +17,6 @@ const FORMATOS: Record<string, string> = {
 const REDES = ['instagram', 'tiktok', 'youtube']
 const REDES_PADRAO = ['instagram', 'tiktok']
 
-const OEMBED: { teste: RegExp; endpoint: string }[] = [
-  { teste: /(^|\.)tiktok\.com$/, endpoint: 'https://www.tiktok.com/oembed?url=' },
-  { teste: /(^|\.)(youtube\.com|youtu\.be)$/, endpoint: 'https://www.youtube.com/oembed?format=json&url=' },
-]
-
 /** minúsculas, sem acento e sem espaços nas pontas ("Vídeo curto " → "video curto") */
 const normalizar = (s: unknown) =>
   String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
@@ -42,19 +37,34 @@ function extrairUrl(entrada: unknown): string | null {
   return m ? m[0] : null
 }
 
-async function previa(url: string): Promise<{ titulo: string | null; thumbnail_url: string | null }> {
-  const vazio = { titulo: null, thumbnail_url: null }
-  let host: string
-  try { host = new URL(url).hostname.replace(/^www\./, '') } catch { return vazio }
-  const provedor = OEMBED.find((p) => p.teste.test(host))
-  if (!provedor) return vazio
+/** Base do próprio app (pra chamar /api/previa, que tem a lógica de capa/título/player). */
+const base = (req: VercelRequest) => `${req.headers['x-forwarded-proto'] ?? 'http'}://${req.headers.host}`
+
+type Previa = { titulo: string | null; embed_url: string | null }
+
+/** Sugestão de título e player, pela /api/previa (mesmo token). Nunca derruba a captura. */
+async function previa(req: VercelRequest, token: string, url: string): Promise<Previa> {
   try {
-    const r = await fetch(provedor.endpoint + encodeURIComponent(url), { headers: { 'user-agent': 'mi-content-manager' } })
-    if (!r.ok) return vazio
-    const j = (await r.json()) as { title?: string; thumbnail_url?: string }
-    return { titulo: j.title?.slice(0, 200) ?? null, thumbnail_url: j.thumbnail_url ?? null }
+    const r = await fetch(`${base(req)}/api/previa?url=${encodeURIComponent(url)}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(9000) })
+    if (!r.ok) return { titulo: null, embed_url: null }
+    const j = (await r.json()) as Previa
+    return { titulo: j.titulo ?? null, embed_url: j.embed_url ?? null }
   } catch {
-    return vazio
+    return { titulo: null, embed_url: null }
+  }
+}
+
+/** Guarda a capa da referência (baixa e grava no app). */
+async function guardarCapa(req: VercelRequest, token: string, referenciaId: string) {
+  try {
+    await fetch(`${base(req)}/api/previa`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ referencia_id: referenciaId }),
+      signal: AbortSignal.timeout(12000),
+    })
+  } catch {
+    /* sem capa: o app oferece "Trocar capa" */
   }
 }
 
@@ -81,7 +91,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const url = extrairUrl(req.query.url) ?? extrairUrl(decodificar(queryCrua))
     // `recebido` ajuda a ver no celular o que o Atalho mandou (a rota já exige o token)
     if (!url) return res.status(400).json({ erro: 'url inválida', recebido: req.query.url ?? null })
-    const { titulo } = await previa(url)
+    const { titulo } = await previa(req, token, url)
     return res.status(200).json({ url, titulo, plataforma: plataformaDe(url) })
   }
 
@@ -96,7 +106,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const redes = listaDeRedes(corpo.redes)
 
   const plataforma = plataformaDe(url)
-  const sugestao = await previa(url)
+  const sugestao = await previa(req, token, url)
   const titulo = String(corpo.titulo ?? '').trim().slice(0, 200) || sugestao.titulo || 'Ideia sem título'
 
   const { data: conteudo, error } = await supabase
@@ -106,13 +116,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .single()
   if (error || !conteudo) return res.status(500).json({ erro: error?.message ?? 'não salvou' })
 
-  const { error: erroRef } = await supabase
+  const { data: ref, error: erroRef } = await supabase
     .from('referencias')
-    .insert({ conteudo_id: conteudo.id, url, plataforma, titulo: sugestao.titulo, thumbnail_url: sugestao.thumbnail_url })
-  if (erroRef) {
+    .insert({ conteudo_id: conteudo.id, url, plataforma, titulo: sugestao.titulo, embed_url: sugestao.embed_url })
+    .select('id')
+    .single()
+  if (erroRef || !ref) {
     await supabase.from('conteudos').delete().eq('id', conteudo.id)
-    return res.status(500).json({ erro: erroRef.message })
+    return res.status(500).json({ erro: erroRef?.message ?? 'não salvou a referência' })
   }
+
+  // a capa vem antes de responder: numa função serverless, trabalho depois da resposta pode ser cortado
+  await guardarCapa(req, token, ref.id)
 
   return res.status(200).json({ ok: true, id: conteudo.id, titulo: conteudo.titulo })
 }

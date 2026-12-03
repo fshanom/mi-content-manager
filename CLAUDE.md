@@ -23,7 +23,8 @@ Para manutenção e novas features, use a skill **`mi-dev`** (`.claude/skills/mi
 supabase/migrations/        schema, RLS, triggers (numeradas 2026120200000N_*.sql)
 supabase/seed.sql           dados de exemplo locais (e-mails fictícios @exemplo.com)
 api/agenda.ics.ts           feed .ics (token secreto da tabela config, service key)
-api/preview.ts              prévia oEmbed (TikTok/YouTube; Instagram não tem)
+api/previa.ts               prévia de links: capa (baixada e guardada no bucket "miniaturas"), título, autor e player;
+                            aceita login do app (JWT) ou token do Atalho; lote pras antigas
 api/captura.ts              captura pelo Atalho do iPhone (GET sugere título, POST cria ideia + referência;
                             Bearer = token pessoal de `tokens_captura`; autocontido de propósito)
 src/lib/                    supabase.ts, auth.tsx (sessão, recuperação, erroAuth), dados.ts (hooks
@@ -58,6 +59,11 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - Desktop (≥1024px): FullCalendar só de conteúdo (semana começa na segunda), arrastar evento planejado muda `data_planejada`; gaveta "Sem data" (publicações planejadas sem dia, de conteúdos aprovados/no roteiro/gravados/em edição) usa o `Draggable` da v7 + callback `drop`; gravações como evento de fundo; painel "Semanas na tela".
   - Celular: lista por semana (segunda a domingo) + "Definir data" na gaveta.
   - Cobertura da semana (`coberturaDaSemana` em `lib/publicacoes.ts`): `ok` (saiu ≥ meta), `planejado` (só fecha se o planejado sair), `falta`. Semana passada não conta planejado. Usa **todos** os conteúdos (os filtros da tela não mudam a meta). Chips em `conteudo/Cobertura.tsx` (fora do Cronograma pra não puxar o FullCalendar).
+- **Prévias (capas das referências e dos posts)** — `api/previa.ts`:
+  - O **oEmbed do TikTok não devolve mais título nem capa** (só player `/player/v1/<id>` e o id). TikTok e Instagram só entregam a imagem (`og:image`) pra robô de prévia de link, então o pedido usa o user-agent do robô do Facebook (combinado com a banda: frágil e contra os termos deles; plano B = "Trocar capa" com print).
+  - A capa é **baixada e guardada** no bucket público `miniaturas` (`ref/<id>/`, `pub/<id>/`, e `capas/` pro print manual) — os links do TikTok/Insta são assinados e vencem. `referencias.embed_url` guarda o player do "Ver aqui"; `miniatura_status` = `ok` / `falhou`.
+  - Referência nova (tela, Android, Atalho) já pede a capa; `captura.ts` chama a `previa` por HTTP (funções da Vercel ficam sem import entre si). Ajustes → "Atualizar miniaturas" processa as antigas em lotes de 4; "Tentar de novo as que falharam" zera o `falhou`.
+- **Realtime**: um canal por tabela (`TABELAS_REALTIME` em `lib/dados.ts`). **Toda tabela assinada precisa estar na publicação `supabase_realtime`** — se faltar uma, o Supabase recusa a assinatura (antes, com canal único, isso derrubou o realtime do app inteiro: aconteceu com `metas_conteudo`). Ao criar tabela nova com realtime: `alter publication supabase_realtime add table …` na migration **e** a entrada em `TABELAS_REALTIME`.
 - **Material (anexos)** — referência é inspiração; anexo é o que é da banda:
   - `anexos`: **ou** `url` **ou** `arquivo_path` (check no banco), `tipo` (`bruto`, `corte`, `final`, `capa`, `legenda`, `imagem`, `outro`), `nome`, `tamanho_bytes`.
   - Imagens: bucket **privado** `anexos` (só imagem, até 5 MB, caminho `conteudos/<id>/<uuid>.webp`), lidas por link temporário (`useLinksAssinados`, 1 h, renova sozinho). O app reduz antes de enviar (`lib/imagens.ts`: máx. 1600px, WebP ou JPEG onde não houver WebP; GIF vai como está).

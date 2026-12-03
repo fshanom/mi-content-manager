@@ -6,13 +6,72 @@ import { Avatar, Botao, Campo } from '../../components/ui'
 import clsx from 'clsx'
 import { REDES } from '../../lib/constantes'
 import { formatarBytes } from '../../lib/imagens'
-import { useEspacoUsado, useEuMembro, useGerarTokenCaptura, useIcsToken, useMetaPresenca, useMetas, useSalvarMeta, useSalvarMetaPresenca, useTokenCaptura } from '../../lib/dados'
+import { chamarPrevia, useEspacoUsado, useEuMembro, useGerarTokenCaptura, useIcsToken, useMetaPresenca, useMetas, useSalvarMeta, useSalvarMetaPresenca, useTokenCaptura } from '../../lib/dados'
 import { IconePlataforma } from '../conteudo/Referencias'
 import { supabase } from '../../lib/supabase'
 import { FormNovaSenha } from '../auth/Login'
 import { useQueryClient } from '@tanstack/react-query'
 
 const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
+
+/** Busca as capas que faltam (referências e posts publicados), em lotes. */
+function CapasReferencias() {
+  const qc = useQueryClient()
+  const [estado, setEstado] = useState<{ rodando: boolean; feitas: number; comCapa: number; restantes: number | null; semCapa: number | null; erro: string }>({
+    rodando: false,
+    feitas: 0,
+    comCapa: 0,
+    restantes: null,
+    semCapa: null,
+    erro: '',
+  })
+  type Lote = { processadas: number; ok: number; restantes: number; sem_capa: number }
+
+  const rodar = async (resetar = false) => {
+    setEstado({ rodando: true, feitas: 0, comCapa: 0, restantes: null, semCapa: null, erro: '' })
+    try {
+      if (resetar) await chamarPrevia({ resetar_falhas: true })
+      let feitas = 0
+      let comCapa = 0
+      for (let i = 0; i < 200; i++) {
+        const r = await chamarPrevia<Lote>({ lote: true })
+        feitas += r.processadas
+        comCapa += r.ok
+        setEstado((x) => ({ ...x, feitas, comCapa, restantes: r.restantes, semCapa: r.sem_capa }))
+        if (!r.restantes || !r.processadas) break
+      }
+    } catch (e) {
+      setEstado((x) => ({ ...x, erro: e instanceof Error ? e.message : String(e) }))
+    } finally {
+      setEstado((x) => ({ ...x, rodando: false }))
+      qc.invalidateQueries({ queryKey: ['conteudos'] })
+    }
+  }
+
+  return (
+    <section className="card flex flex-col gap-3 p-5">
+      <h2 className="rotulo">Capas das referências</h2>
+      <p className="text-sm text-cinza-claro">
+        Busca a capa dos reels, TikToks e vídeos que já estão no app (referências e posts publicados) e guarda aqui, pra não sumir. As novas já chegam com capa.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Botao variante="secundario" disabled={estado.rodando} onClick={() => rodar()}>
+          {estado.rodando ? 'Buscando…' : 'Atualizar miniaturas'}
+        </Botao>
+        {!estado.rodando && !!estado.semCapa && (
+          <Botao variante="fantasma" onClick={() => rodar(true)}>
+            Tentar de novo as que falharam
+          </Botao>
+        )}
+      </div>
+      <p role="status" aria-live="polite" className="text-xs text-cinza-claro">
+        {estado.rodando && `${estado.feitas} feitas${estado.restantes ? `, faltam ${estado.restantes}` : ''}…`}
+        {!estado.rodando && estado.restantes !== null && `Pronto: ${estado.comCapa} ganharam capa.${estado.semCapa ? ` ${estado.semCapa} sem capa (dá pra pôr um print nelas).` : ''}`}
+      </p>
+      {estado.erro && <p className="text-xs text-[#d8a59a]">Não deu: {estado.erro}</p>}
+    </section>
+  )
+}
 
 /** Quanto das imagens enviadas já ocupa do Storage (plano gratuito: 1 GB). */
 function EspacoArquivos() {
@@ -252,6 +311,8 @@ export function AjustesPage() {
         <MetasConteudo />
 
         <EspacoArquivos />
+
+        <CapasReferencias />
 
         <AtalhoIphone />
 
