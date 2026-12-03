@@ -64,18 +64,18 @@ export function CapturaRapida({ aberto, aoFechar, inicial }: { aberto: boolean; 
         }}
         className="flex flex-col gap-4"
       >
+        <Campo rotulo="A ideia, em uma linha">
+          <input autoFocus placeholder="Ex.: bastidor do ensaio em 15s" value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
+        </Campo>
         <Campo rotulo="Referência">
           <div className="relative">
-            <input autoFocus type="url" inputMode="url" placeholder="Cola o link aqui" value={url} onChange={(e) => setUrl(e.target.value)} className="campo pr-9" />
+            <input type="url" inputMode="url" placeholder="Cola o link aqui" value={url} onChange={(e) => setUrl(e.target.value)} className="campo pr-9" />
             {plataforma && (
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-cinza-claro">
                 <IconePlataforma p={plataforma} />
               </span>
             )}
           </div>
-        </Campo>
-        <Campo rotulo="A ideia, em uma linha">
-          <input placeholder="Ex.: bastidor do ensaio em 15s" value={titulo} onChange={(e) => setTitulo(e.target.value)} className="campo" />
         </Campo>
         <GrupoCampo rotulo="Formato (o que é)">
           <div className="flex flex-wrap gap-2">
