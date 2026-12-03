@@ -145,6 +145,8 @@ npm run test:db                         # 18 checagens de RLS/triggers (precisa 
 ```
 - Depois de criar ou alterar migrations: `npm run db:reset` (o `db:start` sozinho **não** reaplica).
 - **Testes de UI:** Playwright (`playwright-core` + Chrome do sistema, `channel: 'chrome'`) em scripts temporários fora do repo. Para logar como usuário do seed, defina a senha pelo admin (`auth.admin.updateUserById`).
+- **Layout no celular (390px), em toda mudança de tela:** além de `scrollWidth === 390`, conferir que os blocos do `main header` (título, ações, engrenagem) **não se sobrepõem** e que o subtítulo não quebra em mais de 2 linhas. O `Cabecalho` deixa o título com a largura natural (as ações descem pra linha de baixo no celular) e a engrenagem de Ajustes é `absolute` no canto — não mexer nisso sem rodar essa checagem.
+- Filtros do Conteúdo no celular ficam atrás do botão "Filtros · N". Textarea que cresce com o texto: `useAlturaAutomatica` (recalcula quando a fonte carrega e quando a largura muda).
 
 ## Pendências e ideias
 - SMTP próprio para a recuperação de senha.

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Clapperboard, Paperclip, Plus } from 'lucide-react'
+import { Clapperboard, Paperclip, Plus, SlidersHorizontal } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
@@ -41,6 +41,9 @@ export function ConteudoPage() {
     resp: '',
     busca: '',
   })
+
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const filtrosAtivos = [filtro.formato, filtro.rede, filtro.resp, filtro.roteiro, filtro.filmagem, filtro.onde, visao === 'lista' ? filtro.status : ''].filter(Boolean).length
 
   const mudarVisao = (v: Visao) => {
     setVisao(v)
@@ -84,32 +87,43 @@ export function ConteudoPage() {
       {visao === 'cronograma' && <Ritmo conteudos={conteudos} />}
 
       <div className="mb-5 flex flex-wrap gap-2">
-        <input placeholder="Buscar…" value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value })} className="campo !w-44" />
-        <Selecao className="!w-auto" valor={filtro.formato} aoMudar={(v) => setFiltro({ ...filtro, formato: v })} opcoes={FORMATOS} vazio="Todo formato" />
-        <Selecao className="!w-auto" valor={filtro.rede} aoMudar={(v) => setFiltro({ ...filtro, rede: v })} opcoes={REDES} vazio="Toda rede" />
-        <Selecao className="!w-auto" valor={filtro.resp} aoMudar={(v) => setFiltro({ ...filtro, resp: v })} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Todo mundo" />
-        <Selecao
-          className="!w-auto"
-          valor={filtro.roteiro}
-          aoMudar={(v) => setFiltro({ ...filtro, roteiro: v })}
-          opcoes={[
-            { id: 'pronto', rotulo: 'Roteiro pronto' },
-            { id: 'a_fazer', rotulo: 'Roteiro a fazer' },
-          ]}
-          vazio="Todo roteiro"
-        />
-        <Selecao
-          className="!w-auto"
-          valor={filtro.filmagem}
-          aoMudar={(v) => setFiltro({ ...filtro, filmagem: v })}
-          opcoes={[
-            { id: 'apoio', rotulo: '🎥 Precisa de apoio' },
-            { id: 'tripe', rotulo: 'Dá no tripé' },
-          ]}
-          vazio="Toda filmagem"
-        />
-        <Selecao className="!w-auto" valor={filtro.onde} aoMudar={(v) => setFiltro({ ...filtro, onde: v })} opcoes={SITUACOES} vazio="Grava em qualquer lugar" />
-        {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
+        <input placeholder="Buscar…" value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value })} className="campo min-w-0 flex-1 sm:!w-44 sm:flex-none" />
+        {/* celular: os seletores ficam atrás de "Filtros" (eram 6–7 caixas empilhadas antes do board) */}
+        <Botao variante="secundario" className="sm:hidden" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(!filtrosAbertos)}>
+          <SlidersHorizontal size={14} /> Filtros{filtrosAtivos ? ` · ${filtrosAtivos}` : ''}
+        </Botao>
+        <div className={clsx('flex-wrap gap-2 sm:flex', filtrosAbertos ? 'flex w-full' : 'hidden')}>
+          <Selecao className="!w-auto" valor={filtro.formato} aoMudar={(v) => setFiltro({ ...filtro, formato: v })} opcoes={FORMATOS} vazio="Todo formato" />
+          <Selecao className="!w-auto" valor={filtro.rede} aoMudar={(v) => setFiltro({ ...filtro, rede: v })} opcoes={REDES} vazio="Toda rede" />
+          <Selecao className="!w-auto" valor={filtro.resp} aoMudar={(v) => setFiltro({ ...filtro, resp: v })} opcoes={membros.map((m) => ({ id: m.id, rotulo: m.apelido || m.nome }))} vazio="Todo mundo" />
+          <Selecao
+            className="!w-auto"
+            valor={filtro.roteiro}
+            aoMudar={(v) => setFiltro({ ...filtro, roteiro: v })}
+            opcoes={[
+              { id: 'pronto', rotulo: 'Roteiro pronto' },
+              { id: 'a_fazer', rotulo: 'Roteiro a fazer' },
+            ]}
+            vazio="Todo roteiro"
+          />
+          <Selecao
+            className="!w-auto"
+            valor={filtro.filmagem}
+            aoMudar={(v) => setFiltro({ ...filtro, filmagem: v })}
+            opcoes={[
+              { id: 'apoio', rotulo: '🎥 Precisa de apoio' },
+              { id: 'tripe', rotulo: 'Dá no tripé' },
+            ]}
+            vazio="Toda filmagem"
+          />
+          <Selecao className="!w-auto" valor={filtro.onde} aoMudar={(v) => setFiltro({ ...filtro, onde: v })} opcoes={SITUACOES} vazio="Grava em qualquer lugar" />
+          {visao === 'lista' && <Selecao className="!w-auto" valor={filtro.status} aoMudar={(v) => setFiltro({ ...filtro, status: v })} opcoes={STATUS_CONTEUDO} vazio="Qualquer status" />}
+          {filtrosAtivos > 0 && (
+            <Botao variante="fantasma" onClick={() => setFiltro({ ...filtro, formato: '', rede: '', resp: '', roteiro: '', filmagem: '', onde: '', status: '' })}>
+              Limpar
+            </Botao>
+          )}
+        </div>
       </div>
 
       {isLoading ? null : visao === 'cronograma' ? (

@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { CalendarDays, Clapperboard, Compass, Home, ListChecks, Plus, Settings } from 'lucide-react'
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useRealtime } from '../lib/dados'
 import { CapturaRapida } from '../features/conteudo/CapturaRapida'
 
@@ -93,19 +93,21 @@ export function Layout() {
 
 /** Cabeçalho padrão das páginas: título com letras misturadas + ações à direita. */
 export function Cabecalho({ titulo, subtitulo, acoes }: { titulo: React.ReactNode; subtitulo?: string; acoes?: React.ReactNode }) {
+  const naAjustes = useLocation().pathname.startsWith('/ajustes')
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          {subtitulo ? <span className="rotulo">{subtitulo}</span> : <span />}
-          {/* celular: Ajustes fica aqui (a barra de baixo tem os 5 menus principais) */}
-          <NavLink to="/ajustes" aria-label="Ajustes" className="-mr-1 shrink-0 rounded-full p-1.5 text-cinza-claro hover:text-diagnostico sm:hidden">
-            <Settings size={18} />
-          </NavLink>
-        </div>
+    <header className="relative mb-6 flex flex-wrap items-end justify-between gap-4">
+      {/* título com a largura natural: no celular, as ações descem pra linha de baixo (não ficam por cima) */}
+      <div className="flex flex-col gap-2">
+        {subtitulo && <span className="rotulo pr-10 sm:pr-0">{subtitulo}</span>}
         {titulo}
       </div>
       {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
+      {/* celular: Ajustes fica num canto fixo (a barra de baixo tem os 5 menus principais) */}
+      {!naAjustes && (
+        <NavLink to="/ajustes" aria-label="Ajustes" className="absolute -right-1 -top-1.5 rounded-full p-1.5 text-cinza-claro hover:text-diagnostico sm:hidden">
+          <Settings size={18} />
+        </NavLink>
+      )}
     </header>
   )
 }

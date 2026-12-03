@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { ArrowLeft, Check } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
 import { PRIORIDADES, STATUS_DEMANDA } from '../../lib/constantes'
@@ -8,6 +8,7 @@ import { useDemandas, useEncontros, useExcluirDemanda, useMembros, useSalvarDema
 import { dataLocal, fmt } from '../../lib/datas'
 import type { Demanda } from '../../lib/tipos'
 import { Ata } from './Ata'
+import { useAlturaAutomatica } from '../../lib/useAlturaAutomatica'
 
 /** Página da demanda: dados editáveis em cima, ata embaixo. `?encontro=<id>` = veio da tela do encontro. */
 export function DemandaDetalhePage() {
@@ -26,18 +27,7 @@ export function DemandaDetalhePage() {
   const [erroSalvar, setErroSalvar] = useState('')
   const tituloRef = useRef<HTMLTextAreaElement>(null)
 
-  // ajusta a altura do título ao texto (e quando a largura muda)
-  useLayoutEffect(() => {
-    const el = tituloRef.current
-    if (!el) return
-    const ajustar = () => {
-      el.style.height = 'auto'
-      el.style.height = `${el.scrollHeight}px`
-    }
-    ajustar()
-    window.addEventListener('resize', ajustar)
-    return () => window.removeEventListener('resize', ajustar)
-  }, [d?.titulo])
+  useAlturaAutomatica(tituloRef, d?.titulo)
 
   // Sincroniza o rascunho quando troca de demanda ou quando ela chega do servidor
   useEffect(() => {

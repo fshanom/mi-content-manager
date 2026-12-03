@@ -100,7 +100,8 @@ export function EncontroPage() {
             </p>
           )}
         </div>
-        <div className="flex flex-col items-end gap-3">
+        {/* celular: lado a lado, à esquerda; computador: empilhados à direita */}
+        <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end">
           <Botao variante="secundario" onClick={() => setEditando(true)}>
             <Pencil size={13} /> Editar
           </Botao>

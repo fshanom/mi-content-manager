@@ -1,12 +1,13 @@
 import clsx from 'clsx'
 import { ArrowLeft, Check } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
 import { FORMATOS, STATUS_CONTEUDO, TIPOS_ENCONTRO } from '../../lib/constantes'
 import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
+import { useAlturaAutomatica } from '../../lib/useAlturaAutomatica'
 import { CampoRoteiro, Material } from './Material'
 import { CheckRoteiroPronto } from './CheckRoteiroPronto'
 import { ComoGravar } from './ComoGravar'
@@ -26,6 +27,9 @@ export function ConteudoDetalhePage() {
   const [c, setC] = useState<Conteudo | null>(null)
   const [salvo, setSalvo] = useState(false)
   const [erroSalvar, setErroSalvar] = useState('')
+  const tituloRef = useRef<HTMLTextAreaElement>(null)
+
+  useAlturaAutomatica(tituloRef, c?.titulo)
 
   // Sincroniza o rascunho quando troca de conteúdo ou quando ele chega do servidor
   useEffect(() => {
@@ -71,10 +75,14 @@ export function ConteudoDetalhePage() {
         <ArrowLeft size={14} /> Conteúdo
       </Link>
 
-      <input
+      {/* textarea que cresce com o texto: título longo não fica cortado no celular */}
+      <textarea
+        ref={tituloRef}
+        rows={1}
         value={c.titulo}
-        onChange={(e) => set('titulo', e.target.value)}
-        className="mb-6 w-full bg-transparent text-3xl font-bold leading-tight focus:outline-none sm:text-4xl"
+        onChange={(e) => set('titulo', e.target.value.replace(/\n/g, ' '))}
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+        className="mb-6 w-full resize-none overflow-hidden bg-transparent text-3xl font-bold leading-tight focus:outline-none sm:text-4xl"
         aria-label="Título"
       />
 
