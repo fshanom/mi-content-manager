@@ -3,14 +3,36 @@ import { useState } from 'react'
 import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Avatar, Botao, Campo } from '../../components/ui'
+import clsx from 'clsx'
 import { REDES } from '../../lib/constantes'
-import { useEuMembro, useGerarTokenCaptura, useIcsToken, useMetaPresenca, useMetas, useSalvarMeta, useSalvarMetaPresenca, useTokenCaptura } from '../../lib/dados'
+import { formatarBytes } from '../../lib/imagens'
+import { useEspacoUsado, useEuMembro, useGerarTokenCaptura, useIcsToken, useMetaPresenca, useMetas, useSalvarMeta, useSalvarMetaPresenca, useTokenCaptura } from '../../lib/dados'
 import { IconePlataforma } from '../conteudo/Referencias'
 import { supabase } from '../../lib/supabase'
 import { FormNovaSenha } from '../auth/Login'
 import { useQueryClient } from '@tanstack/react-query'
 
 const CORES = ['#E8E3D1', '#A9A69D', '#6F6C64', '#5D7093', '#1F3358']
+
+/** Quanto das imagens enviadas já ocupa do Storage (plano gratuito: 1 GB). */
+function EspacoArquivos() {
+  const { data: usado = 0, isSuccess } = useEspacoUsado()
+  if (!isSuccess) return null
+  const total = 1024 ** 3
+  const pct = Math.min(100, (usado / total) * 100)
+  return (
+    <section className="card flex flex-col gap-2 p-5">
+      <h2 className="rotulo">Imagens enviadas</h2>
+      <p className="text-sm">
+        {formatarBytes(usado)} <span className="text-cinza-claro">de 1 GB</span>
+      </p>
+      <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
+        <span className={clsx('block h-full', pct > 85 ? 'bg-[#d8a59a]' : 'bg-diagnostico')} style={{ width: `${Math.max(pct, usado ? 1 : 0)}%` }} />
+      </div>
+      <p className="text-xs text-cinza-escuro">São as imagens coladas ou arrastadas nos roteiros. Vídeo vai por link (Drive), não ocupa espaço aqui.</p>
+    </section>
+  )
+}
 
 /** Metas de posts por semana em cada rede (valem pra banda toda). */
 function MetasConteudo() {
@@ -228,6 +250,8 @@ export function AjustesPage() {
         </section>
 
         <MetasConteudo />
+
+        <EspacoArquivos />
 
         <AtalhoIphone />
 

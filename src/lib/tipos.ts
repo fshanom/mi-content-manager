@@ -95,6 +95,21 @@ export interface Publicacao {
   status: StatusPublicacao
 }
 
+export type TipoAnexo = 'bruto' | 'corte' | 'final' | 'capa' | 'legenda' | 'imagem' | 'outro'
+
+/** Material do conteúdo: um link (Drive, Dropbox…) ou uma imagem enviada (bucket privado "anexos"). */
+export interface Anexo {
+  id: string
+  conteudo_id: string
+  url: string | null
+  arquivo_path: string | null
+  nome: string | null
+  tipo: TipoAnexo
+  tamanho_bytes: number | null
+  criado_por: string | null
+  created_at: string
+}
+
 /** Story registrado com um toque ("Postei story"): conta como presença do dia, fora do pipeline. */
 export interface Story {
   id: string

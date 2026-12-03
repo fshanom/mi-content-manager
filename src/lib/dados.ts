@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story } from './tipos'
+import type { Anexo, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
+import { reduzirImagem } from './imagens'
 import { format, subDays } from 'date-fns'
 
 async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
@@ -26,6 +27,7 @@ export function useRealtime() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_conteudo' }, () => qc.invalidateQueries({ queryKey: ['metas'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'metas_gerais' }, () => qc.invalidateQueries({ queryKey: ['meta-presenca'] }))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, () => qc.invalidateQueries({ queryKey: ['stories'] }))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'anexos' }, () => qc.invalidateQueries({ queryKey: ['anexos'] }))
       .subscribe()
     return () => {
       supabase.removeChannel(canal)
@@ -215,7 +217,11 @@ export function useSalvarConteudo() {
 export function useExcluirConteudo() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => ok(supabase.from('conteudos').delete().eq('id', id)),
+    mutationFn: async (id: string) => {
+      // as imagens enviadas ficam no Storage e não somem sozinhas com o conteúdo
+      await apagarPastaDoConteudo(id)
+      return ok(supabase.from('conteudos').delete().eq('id', id))
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
   })
 }
@@ -333,6 +339,126 @@ export function useDesfazerStory() {
   return useMutation({
     mutationFn: (id: string) => ok(supabase.from('stories').delete().eq('id', id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['stories'] }),
+  })
+}
+
+/* ---------------- Material (anexos) ---------------- */
+const BUCKET = 'anexos'
+
+async function apagarPastaDoConteudo(conteudoId: string) {
+  const pasta = `conteudos/${conteudoId}`
+  const { data } = await supabase.storage.from(BUCKET).list(pasta, { limit: 1000 })
+  if (data?.length) await supabase.storage.from(BUCKET).remove(data.map((f) => `${pasta}/${f.name}`))
+}
+
+export function useAnexos(conteudoId: string | undefined) {
+  return useQuery({
+    queryKey: ['anexos', conteudoId],
+    enabled: !!conteudoId,
+    queryFn: () => ok<Anexo[]>(supabase.from('anexos').select('*').eq('conteudo_id', conteudoId!).order('created_at')),
+  })
+}
+
+/** Resumo pros cards: quantos anexos cada conteúdo tem e se já tem o corte final. */
+export function useResumoAnexos() {
+  return useQuery({
+    queryKey: ['anexos', 'resumo'],
+    queryFn: async () => {
+      const lista = await ok<Pick<Anexo, 'conteudo_id' | 'tipo'>[]>(supabase.from('anexos').select('conteudo_id, tipo'))
+      const mapa = new Map<string, { total: number; final: boolean }>()
+      for (const a of lista) {
+        const x = mapa.get(a.conteudo_id) ?? { total: 0, final: false }
+        x.total++
+        if (a.tipo === 'final') x.final = true
+        mapa.set(a.conteudo_id, x)
+      }
+      return mapa
+    },
+  })
+}
+
+/** Soma do que foi enviado pro Storage (o plano gratuito tem 1 GB). */
+export function useEspacoUsado() {
+  return useQuery({
+    queryKey: ['anexos', 'espaco'],
+    queryFn: async () => {
+      const lista = await ok<{ tamanho_bytes: number | null }[]>(supabase.from('anexos').select('tamanho_bytes').not('arquivo_path', 'is', null))
+      return lista.reduce((t, a) => t + (a.tamanho_bytes ?? 0), 0)
+    },
+  })
+}
+
+export function useSalvarLinkAnexo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: { id?: string; conteudo_id: string; url?: string; nome?: string | null; tipo?: TipoAnexo }) => {
+      const { id, ...dados } = a
+      const q = id
+        ? supabase.from('anexos').update({ nome: dados.nome, tipo: dados.tipo }).eq('id', id).select().single()
+        : supabase.from('anexos').insert({ conteudo_id: dados.conteudo_id, url: dados.url, nome: dados.nome || null, tipo: dados.tipo ?? 'outro' }).select().single()
+      return ok<Anexo>(q)
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['anexos'] }),
+  })
+}
+
+/** Reduz e envia imagens (coladas, arrastadas ou escolhidas) e cria um anexo "imagem" pra cada. */
+export function useEnviarImagens(conteudoId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (arquivos: File[]) => {
+      const criados: Anexo[] = []
+      for (const arquivo of arquivos) {
+        const { blob, extensao } = await reduzirImagem(arquivo)
+        const caminho = `conteudos/${conteudoId}/${crypto.randomUUID()}.${extensao}`
+        const { error } = await supabase.storage.from(BUCKET).upload(caminho, blob, { contentType: blob.type || 'image/jpeg' })
+        if (error) throw new Error(error.message)
+        const nome = arquivo.name && !/^image\.\w+$/.test(arquivo.name) ? arquivo.name.replace(/\.\w+$/, '') : null
+        try {
+          criados.push(
+            await ok<Anexo>(
+              supabase.from('anexos').insert({ conteudo_id: conteudoId, arquivo_path: caminho, tipo: 'imagem', nome, tamanho_bytes: blob.size }).select().single(),
+            ),
+          )
+        } catch (e) {
+          await supabase.storage.from(BUCKET).remove([caminho]) // não deixa arquivo órfão
+          throw e
+        }
+      }
+      return criados
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['anexos'] }),
+  })
+}
+
+export function useExcluirAnexo() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (a: Anexo) => {
+      if (a.arquivo_path) {
+        const { error } = await supabase.storage.from(BUCKET).remove([a.arquivo_path])
+        if (error) throw new Error(error.message)
+      }
+      return ok(supabase.from('anexos').delete().eq('id', a.id))
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['anexos'] }),
+  })
+}
+
+/** Links temporários (1 h) pras imagens do bucket privado. Renova antes de vencer. */
+export function useLinksAssinados(caminhos: string[]) {
+  return useQuery({
+    queryKey: ['assinados', ...caminhos],
+    enabled: caminhos.length > 0,
+    staleTime: 45 * 60_000,
+    refetchInterval: 45 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(caminhos, 3600)
+      if (error) throw new Error(error.message)
+      const links: Record<string, string> = {}
+      for (const d of data ?? []) if (d.path && d.signedUrl) links[d.path] = d.signedUrl
+      return links
+    },
   })
 }
 

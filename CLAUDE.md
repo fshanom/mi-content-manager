@@ -38,7 +38,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede), `metas_conteudo` (meta de posts por semana em cada rede), `metas_gerais` (uma linha: `dias_com_post_por_semana`, 0 a 7) e `stories` (registro leve de "Postei story").
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede), `metas_conteudo` (meta de posts por semana em cada rede), `metas_gerais` (uma linha: `dias_com_post_por_semana`, 0 a 7) `stories` (registro leve de "Postei story") e `anexos` (material do conteúdo: link ou imagem enviada).
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -58,6 +58,13 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - Desktop (≥1024px): FullCalendar só de conteúdo (semana começa na segunda), arrastar evento planejado muda `data_planejada`; gaveta "Sem data" (publicações planejadas sem dia, de conteúdos aprovados/no roteiro/gravados/em edição) usa o `Draggable` da v7 + callback `drop`; gravações como evento de fundo; painel "Semanas na tela".
   - Celular: lista por semana (segunda a domingo) + "Definir data" na gaveta.
   - Cobertura da semana (`coberturaDaSemana` em `lib/publicacoes.ts`): `ok` (saiu ≥ meta), `planejado` (só fecha se o planejado sair), `falta`. Semana passada não conta planejado. Usa **todos** os conteúdos (os filtros da tela não mudam a meta). Chips em `conteudo/Cobertura.tsx` (fora do Cronograma pra não puxar o FullCalendar).
+- **Material (anexos)** — referência é inspiração; anexo é o que é da banda:
+  - `anexos`: **ou** `url` **ou** `arquivo_path` (check no banco), `tipo` (`bruto`, `corte`, `final`, `capa`, `legenda`, `imagem`, `outro`), `nome`, `tamanho_bytes`.
+  - Imagens: bucket **privado** `anexos` (só imagem, até 5 MB, caminho `conteudos/<id>/<uuid>.webp`), lidas por link temporário (`useLinksAssinados`, 1 h, renova sozinho). O app reduz antes de enviar (`lib/imagens.ts`: máx. 1600px, WebP ou JPEG onde não houver WebP; GIF vai como está).
+  - O Supabase **bloqueia apagar arquivo do Storage via SQL** (`protect_objects_delete`): quem apaga é o app, pela API do Storage — `useExcluirAnexo` (arquivo antes da linha) e `useExcluirConteudo` (lista e apaga a pasta do conteúdo antes de excluir).
+  - Roteiro (`CampoRoteiro` em `conteudo/Material.tsx`): Ctrl+V ou arrastar imagem envia (texto colado continua normal); botão "Imagem" pro celular; galeria embaixo do campo com tela cheia. O campo não fica dentro de `<label>` (tem botão).
+  - Links: `lib/links.ts` reconhece Drive (ID do arquivo, pasta), Docs, Dropbox, WeTransfer, iCloud, Frame.io, Canva. Drive: miniatura (`drive.google.com/thumbnail`) e "Ver aqui" (`/file/d/<id>/preview` em janela), que só funcionam com o arquivo em "Qualquer pessoa com o link".
+  - Cards mostram clipe com a contagem e "Final"; Ajustes mostra o espaço usado (soma de `tamanho_bytes`, plano gratuito = 1 GB).
 - **Presença diária** (a meta principal: "todo dia as pessoas precisam ver a gente"):
   - O dia conta se saiu pelo menos 1 publicação (qualquer rede, conteúdo não descartado, não pulada) **ou** teve story. Funções em `lib/publicacoes.ts`: `mapaDeDias`, `estadoDoDia` (post / story / planejado / vazio / futuro), `presencaDaSemana`, `sequencia` (hoje vazio não quebra; conta a partir de ontem) e `diasSemNada`.
   - `stories`: "Postei story" com um toque (Instagram ou TikTok), `dia` padrão = hoje em Brasília, fora do pipeline; cada um desfaz só o próprio. Hooks `useStories` (últimos 120 dias), `useRegistrarStory`, `useDesfazerStory`.

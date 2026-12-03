@@ -7,6 +7,7 @@ import { FORMATOS, STATUS_CONTEUDO } from '../../lib/constantes'
 import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
+import { CampoRoteiro, Material } from './Material'
 import { PublicacoesConteudo } from './Publicacoes'
 import { EditorReferencias } from './Referencias'
 
@@ -91,15 +92,12 @@ export function ConteudoDetalhePage() {
 
       <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
         <div className="flex flex-col gap-8">
-          <Campo rotulo="Roteiro / descrição">
-            <textarea
-              rows={8}
-              value={c.descricao ?? ''}
-              onChange={(e) => set('descricao', e.target.value)}
-              placeholder="Como vai ser? Falas, takes, trilha, legenda…"
-              className="campo leading-relaxed"
-            />
-          </Campo>
+          {/* fora de <label>: tem botão (Imagem) dentro */}
+          <div className="flex flex-col gap-2">
+            <span className="rotulo">Roteiro / descrição</span>
+            <CampoRoteiro conteudoId={c.id} valor={c.descricao ?? ''} aoMudar={(v) => set('descricao', v)} />
+          </div>
+          <Material conteudoId={c.id} />
           <section>
             <h2 className="rotulo mb-3">Referências</h2>
             <EditorReferencias conteudoId={c.id} refs={original.referencias ?? []} />

@@ -1,4 +1,4 @@
-import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusPublicacao, StatusDemanda, TipoEncontro } from './tipos'
+import type { FormatoConteudo, Plataforma, Prioridade, Rede, StatusConteudo, StatusPublicacao, TipoAnexo, StatusDemanda, TipoEncontro } from './tipos'
 
 export const TIPOS_ENCONTRO: Record<TipoEncontro, { rotulo: string; cor: string; texto: string }> = {
   ensaio: { rotulo: 'Ensaio', cor: '#e8e3d1', texto: '#111314' },
@@ -50,6 +50,16 @@ export const STATUS_PUBLICACAO: { id: StatusPublicacao; rotulo: string }[] = [
   { id: 'planejada', rotulo: 'Planejada' },
   { id: 'publicada', rotulo: 'Saiu' },
   { id: 'pulada', rotulo: 'Pulada' },
+]
+
+export const TIPOS_ANEXO: { id: TipoAnexo; rotulo: string }[] = [
+  { id: 'bruto', rotulo: 'Bruto' },
+  { id: 'corte', rotulo: 'Corte' },
+  { id: 'final', rotulo: 'Final' },
+  { id: 'capa', rotulo: 'Capa' },
+  { id: 'legenda', rotulo: 'Legenda' },
+  { id: 'imagem', rotulo: 'Imagem' },
+  { id: 'outro', rotulo: 'Outro' },
 ]
 
 /** Siglas curtas das redes (calendário e chips). */

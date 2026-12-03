@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Clapperboard, Plus } from 'lucide-react'
+import { Clapperboard, Paperclip, Plus } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
@@ -7,7 +7,7 @@ import { Kanban } from '../../components/kanban/Kanban'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Alternador, Avatar, Botao, Chip, Selecao, Vazio } from '../../components/ui'
 import { FORMATOS, REDES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
-import { useConteudos, useEncontros, useMembros, useSalvarConteudo } from '../../lib/dados'
+import { useConteudos, useEncontros, useMembros, useResumoAnexos, useSalvarConteudo } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
 import { proximaData } from '../../lib/publicacoes'
 import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, StatusConteudo } from '../../lib/tipos'
@@ -25,6 +25,7 @@ export function ConteudoPage() {
   const { data: membros = [] } = useMembros()
   const { data: encontros = [] } = useEncontros()
   const salvar = useSalvarConteudo()
+  const { data: resumoAnexos } = useResumoAnexos()
   const navegar = useNavigate()
   const [capturando, setCapturando] = useState(false)
   const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-conteudo') as Visao) || 'kanban')
@@ -92,7 +93,7 @@ export function ConteudoPage() {
           itens={filtrados}
           colunaDe={(c) => c.status}
           aoMover={(id, status, ordem) => salvar.mutate({ id, status, ordem })}
-          renderCard={(c) => <CardConteudo c={c} membro={membro(c.responsavel_id)} encontro={encontro(c.encontro_id)} aoAbrir={() => navegar(`/conteudo/${c.id}`)} />}
+          renderCard={(c) => <CardConteudo c={c} membro={membro(c.responsavel_id)} encontro={encontro(c.encontro_id)} anexos={resumoAnexos?.get(c.id)} aoAbrir={() => navegar(`/conteudo/${c.id}`)} />}
         />
       ) : (
         <ListaConteudos conteudos={filtrados} membro={membro} encontro={encontro} aoAbrir={(c) => navegar(`/conteudo/${c.id}`)} />
@@ -103,7 +104,7 @@ export function ConteudoPage() {
   )
 }
 
-export function CardConteudo({ c, membro, encontro, aoAbrir }: { c: Conteudo; membro?: Membro; encontro?: Encontro; aoAbrir: () => void }) {
+export function CardConteudo({ c, membro, encontro, anexos, aoAbrir }: { c: Conteudo; membro?: Membro; encontro?: Encontro; anexos?: { total: number; final: boolean }; aoAbrir: () => void }) {
   return (
     <article onClick={aoAbrir} className="card cursor-pointer p-3 transition hover:border-white/15">
       <div className="flex gap-3">
@@ -123,6 +124,12 @@ export function CardConteudo({ c, membro, encontro, aoAbrir }: { c: Conteudo; me
           </Chip>
         )}
         {proximaData(c) && <Chip>↗ {fmt(dataLocal(proximaData(c)!), 'dd/MM')}</Chip>}
+        {anexos?.final && <Chip className="!border-diagnostico/50 !text-diagnostico">Final</Chip>}
+        {anexos && anexos.total > 0 && (
+          <span className="flex items-center gap-0.5 text-[11px] text-cinza-escuro" title={`${anexos.total} anexo(s)`}>
+            <Paperclip size={11} /> {anexos.total}
+          </span>
+        )}
         <span className="ml-auto">
           <Avatar membro={membro} />
         </span>
