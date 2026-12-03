@@ -6,7 +6,7 @@ export type StatusConteudo = 'ideia' | 'aprovada' | 'agendada' | 'gravada' | 'em
 export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
 export type Rede = 'instagram' | 'tiktok' | 'youtube'
 /** Em que situação dá pra gravar o conteúdo. */
-export type Situacao = 'show' | 'estudio' | 'informal' | 'individual' | 'externo'
+export type Situacao = 'show' | 'estudio' | 'informal' | 'individual' | 'externo' | 'sem_gravacao'
 export type StatusPublicacao = 'planejada' | 'publicada' | 'pulada'
 
 export interface Membro {

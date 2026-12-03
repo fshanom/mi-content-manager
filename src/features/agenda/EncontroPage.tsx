@@ -6,7 +6,7 @@ import { ArrowLeft, Check, ChevronDown, Clapperboard, GripVertical, MapPin, Penc
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar, Botao, Chip, Modal, Vazio } from '../../components/ui'
-import { FORMATOS, SITUACAO_DO_TIPO, SITUACOES, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
+import { FORMATOS, SITUACAO_DO_TIPO, SITUACOES_DE_GRAVACAO, STATUS_CONTEUDO, TIPOS_ENCONTRO, rotuloDe } from '../../lib/constantes'
 import { useConteudos, useDemandas, useEncontros, useMarcarDemandaNoEncontro, useMembros, useSalvarConteudo, useSalvarEncontro } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo, Encontro, Situacao } from '../../lib/tipos'
@@ -197,7 +197,8 @@ function RoteiroGravacao({ encontro, compacto = false }: { encontro: Encontro; c
       aberto
       aoFechar={() => setEscolhendo(false)}
       encontro={encontro}
-      disponiveis={conteudos.filter((c) => !c.encontro_id && (c.status === 'ideia' || c.status === 'aprovada'))}
+      // "não precisa gravar" (clipes, só edição) não entra em roteiro de gravação
+      disponiveis={conteudos.filter((c) => !c.encontro_id && (c.status === 'ideia' || c.status === 'aprovada') && !c.situacoes.includes('sem_gravacao'))}
       aoEscolher={(ids) => {
         ids.forEach((id, i) => salvar.mutate({ id, encontro_id: encontroId, ordem_gravacao: roteiro.length + i + 1 }))
         setEscolhendo(false)
@@ -346,7 +347,7 @@ function EscolherIdeias({
           <button type="button" aria-pressed={!situacao} onClick={() => setSituacao('')} className={filtroBotao(!situacao)}>
             Todos
           </button>
-          {SITUACOES.map((s) => (
+          {SITUACOES_DE_GRAVACAO.map((s) => (
             <button key={s.id} type="button" title={s.dica} aria-pressed={situacao === s.id} onClick={() => setSituacao(s.id)} className={filtroBotao(situacao === s.id)}>
               {s.rotulo}
             </button>

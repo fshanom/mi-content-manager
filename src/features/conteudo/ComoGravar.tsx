@@ -18,8 +18,13 @@ export function ComoGravar({ conteudo }: { conteudo: Conteudo }) {
       setErro(e instanceof Error ? e.message : String(e))
     }
   }
-  const alternar = (s: Situacao) =>
-    mudar({ situacoes: conteudo.situacoes.includes(s) ? conteudo.situacoes.filter((x) => x !== s) : [...conteudo.situacoes, s] })
+  const semGravacao = conteudo.situacoes.includes('sem_gravacao')
+  // "não precisa gravar" é exclusivo: tira as outras situações e o "precisa de apoio" (o banco também exige)
+  const alternar = (s: Situacao) => {
+    if (s === 'sem_gravacao') return mudar(semGravacao ? { situacoes: [] } : { situacoes: ['sem_gravacao'], precisa_apoio: false })
+    const sem = conteudo.situacoes.filter((x) => x !== 'sem_gravacao')
+    return mudar({ situacoes: sem.includes(s) ? sem.filter((x) => x !== s) : [...sem, s] })
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -27,8 +32,9 @@ export function ComoGravar({ conteudo }: { conteudo: Conteudo }) {
         type="button"
         role="switch"
         aria-checked={conteudo.precisa_apoio}
+        disabled={semGravacao}
         onClick={() => mudar({ precisa_apoio: !conteudo.precisa_apoio })}
-        className="flex items-center gap-3 text-left text-sm"
+        className="flex items-center gap-3 text-left text-sm disabled:opacity-40"
       >
         <span className={clsx('relative h-5 w-9 shrink-0 rounded-full transition', conteudo.precisa_apoio ? 'bg-diagnostico' : 'bg-white/15')}>
           <span className={clsx('absolute top-0.5 h-4 w-4 rounded-full bg-funeral transition-all', conteudo.precisa_apoio ? 'left-[18px]' : 'left-0.5')} />
@@ -37,7 +43,7 @@ export function ComoGravar({ conteudo }: { conteudo: Conteudo }) {
           <Video size={14} /> Precisa de alguém filmando
         </span>
       </button>
-      <p className="-mt-2 pl-12 text-[11px] text-cinza-escuro">{conteudo.precisa_apoio ? 'Não dá no tripé.' : 'Dá no tripé.'}</p>
+      <p className="-mt-2 pl-12 text-[11px] text-cinza-escuro">{semGravacao ? 'Não vai ter gravação.' : conteudo.precisa_apoio ? 'Não dá no tripé.' : 'Dá no tripé.'}</p>
 
       <div className="flex flex-col gap-2">
         <span className="rotulo">Dá pra gravar em</span>
@@ -69,6 +75,12 @@ export function ComoGravar({ conteudo }: { conteudo: Conteudo }) {
 
 /** Tags curtas pro card: "🎥 apoio" e as situações ("estúdio · externo"). */
 export function TagsGravacao({ c, className }: { c: Pick<Conteudo, 'precisa_apoio' | 'situacoes'>; className?: string }) {
+  if (c.situacoes.includes('sem_gravacao'))
+    return (
+      <span className={clsx('inline-flex items-center rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-cinza-claro', className)} title="Não precisa gravar: clipes ou só edição">
+        só edição
+      </span>
+    )
   if (!c.precisa_apoio && !c.situacoes.length) return null
   return (
     <span className={clsx('inline-flex flex-wrap items-center gap-1.5', className)}>

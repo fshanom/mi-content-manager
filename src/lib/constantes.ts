@@ -68,7 +68,11 @@ export const SITUACOES: { id: Situacao; rotulo: string; dica: string }[] = [
   { id: 'informal', rotulo: 'Informal', dica: 'encontro informal' },
   { id: 'individual', rotulo: 'Individual', dica: 'um integrante sozinho' },
   { id: 'externo', rotulo: 'Externo', dica: 'em algum lugar, sem os instrumentos' },
+  { id: 'sem_gravacao', rotulo: 'Não precisa gravar', dica: 'clipes, material que já existe ou só edição' },
 ]
+
+/** Situações em que dá pra gravar (sem o "não precisa gravar"): filtros do encontro. */
+export const SITUACOES_DE_GRAVACAO = SITUACOES.filter((s) => s.id !== 'sem_gravacao')
 
 /** No "Puxar ideia", o encontro já abre filtrado pelo que combina com ele (null = todas). */
 export const SITUACAO_DO_TIPO: Record<TipoEncontro, Situacao | null> = {
