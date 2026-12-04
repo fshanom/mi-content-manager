@@ -1,0 +1,73 @@
+name: Agente de análise
+
+# O app (api/analisar.ts) acorda esta tarefa quando entra algo na fila (tabela `analises`).
+# A varredura de hora em hora pega o que tiver escapado (aviso que não chegou, tarefa que caiu).
+#
+# ⚠️ O repositório é público e este registro também: o script só escreve o número da análise.
+# Não acrescente passos que imprimam links, títulos ou respostas do Gemini.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+
+# Uma por vez: a tarefa processa a fila inteira; um disparo durante a rodada fica esperando
+# e pega o que tiver sobrado.
+concurrency:
+  group: analisar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  analisar:
+    name: Processar a fila
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Os segredos ficam no environment PRD (mesmo padrão do deploy).
+    environment: PRD
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+      # camada 3 (serviço pago), desligada enquanto não tiver token
+      APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+      APIFY_ATOR: ${{ vars.APIFY_ATOR }}
+    steps:
+      - name: Segredos configurados?
+        id: segredos
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] && [ -n "$GEMINI_API_KEY" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Faltam segredos no environment PRD (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY): análise não roda."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.segredos.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.segredos.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependências
+        if: steps.segredos.outputs.ok == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+
+      # sempre a versão mais nova: quando o Insta/TikTok mudam algo, a correção sai no yt-dlp em dias.
+      # Executável direto (o Python do Ubuntu recusa pip install no sistema). ffmpeg junta vídeo e áudio.
+      - name: yt-dlp e ffmpeg
+        if: steps.segredos.outputs.ok == 'true'
+        run: |
+          sudo curl -sSL -o /usr/local/bin/yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux
+          sudo chmod +x /usr/local/bin/yt-dlp
+          command -v ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null)
+          yt-dlp --version
+
+      - name: Analisar
+        if: steps.segredos.outputs.ok == 'true'
+        run: node scripts/analisar.mjs

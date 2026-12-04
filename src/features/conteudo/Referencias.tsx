@@ -2,7 +2,7 @@ import { ExternalLink, ImagePlus, Link2, Play, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Botao } from '../../components/ui'
 import { detectarPlataforma } from '../../lib/constantes'
-import { chamarPrevia, useExcluirReferencia, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
+import { chamarAnalise, chamarPrevia, useExcluirReferencia, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
 import type { Plataforma, Referencia } from '../../lib/tipos'
 
 /** Ícones das redes, desenhados em traço simples para combinar com o resto. */
@@ -60,6 +60,8 @@ export async function criarReferencia(salvar: ReturnType<typeof useSalvarReferen
   const plataforma = detectarPlataforma(url)
   const ref = await salvar({ conteudo_id: conteudoId, url, plataforma, nota: nota || null })
   if (plataforma !== 'outro') chamarPrevia({ referencia_id: ref.id }).catch(() => {})
+  // ideia nova com link: o banco já pôs na fila; aqui só acorda o agente (conteúdo antigo: não faz nada)
+  chamarAnalise({ conteudo_id: conteudoId }).catch(() => {})
   return ref
 }
 

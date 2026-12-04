@@ -26,7 +26,11 @@ api/agenda.ics.ts           feed .ics (token secreto da tabela config, service k
 api/previa.ts               prévia de links: capa (baixada e guardada no bucket "miniaturas"), título, autor e player;
                             aceita login do app (JWT) ou token do Atalho; lote pras antigas
 api/captura.ts              captura pelo Atalho do iPhone (GET sugere título, POST cria ideia + referência;
-                            Bearer = token pessoal de `tokens_captura`; autocontido de propósito)
+                            Bearer = token pessoal de `tokens_captura`; autocontido de propósito).
+                            Vídeo: `preparar_video` → PUT no endereço assinado → POST { video, url? }
+api/analisar.ts             despachante do agente: põe na fila (`analises`) e acorda a tarefa do GitHub
+scripts/analisar.mjs        o agente: baixa o vídeo, chama o Gemini, confere e grava (roda no Actions)
+.github/workflows/analisar.yml  tarefa do agente (workflow_dispatch + varredura de hora em hora)
 src/lib/                    supabase.ts, auth.tsx (sessão, recuperação, erroAuth), dados.ts (hooks
                             TanStack + realtime), tipos.ts, constantes.ts (rótulos, enums), datas.ts
 src/components/             Layout (sidebar/tab bar/+), Kanban genérico, TituloMisturado, ui/ (Botao,
@@ -88,6 +92,15 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - essa semana por rede (saiu/meta + planejadas), próximas 4 semanas (✓ ↗ !), estoque (planejadas de conteúdos gravados/em edição ÷ meta = semanas; aviso "Hora de marcar gravação" abaixo de 2), pontualidade nas últimas 8 semanas (no dia / atrasou / não saiu) e o mês (ideias novas → no ar, foto atual das etapas, média de dias da ideia ao primeiro post).
   - **Sem histórico de status**: o app não guarda quando o conteúdo mudou de etapa, então o funil é a foto de agora. Se quiserem funil de verdade, precisa de uma tabela de histórico.
   - Início: card "Ritmo da semana" (só aparece com conteúdos e metas carregados, senão mostraria "falta" à toa). Ajustes: "Metas de posts" (− / +, 0 a 14 por semana).
+- **Agente de análise (Gemini)** — `analises` é a fila **e** o resultado (`na_fila` → `analisando` → `pronta` / `parcial` / `falhou`; `modo` = `video`, `youtube`, `legenda_capa` ou `texto`; `origem_video` mede quanto o Insta falha):
+  - **Entrada:** o gatilho `enfileirar_analise` (em `referencias`) põe na fila a **primeira referência de uma ideia criada há até 10 min**. Link acrescentado em conteúdo antigo não dispara; pra isso tem "Analisar"/"Analisar de novo". Uma pendente por conteúdo (índice único). Só o servidor escreve (a banda só lê; RLS).
+  - **Despacho:** `criarReferencia` (app) e `api/captura.ts` chamam `/api/analisar`, que aciona o `workflow_dispatch` com `GITHUB_TOKEN_ANALISE` (Vercel). Sem o token, fica na fila e a varredura de hora em hora pega.
+  - **A tarefa** (`scripts/analisar.mjs`): material na ordem vídeo enviado (bucket privado `videos`, até 50 MB) → link do YouTube direto pro Gemini → yt-dlp (3 tentativas) → serviço pago (`APIFY_TOKEN`/`APIFY_ATOR`, desligado) → legenda + capa (`parcial`) → só o texto da ideia. Manda o guia de Estratégia junto, resposta em JSON com esquema fixo, **confere** (valores fora das listas do app são descartados; `sem_gravacao` sozinho) e grava. Apaga o vídeo enviado quando dá certo (se falhar, fica pro "Tentar de novo").
+  - **Nunca sobrescreve:** preenche sozinho só título "Ideia sem título", roteiro vazio e "Como gravar" intocado (sem situação marcada) — lista em `aplicados`. O resto é "Aplicar" no cartão `SugestoesAgente` (`conteudo/Analise.tsx`); "Juntar ao roteiro" acrescenta no fim.
+  - **Rascunho da página do conteúdo:** adota mudanças vindas de fora nos campos que a pessoa não mexeu (`CAMPOS_DO_RASCUNHO`). Sem isso, salvar o rascunho apagava o roteiro que o agente preencheu.
+  - ⚠️ **Repo público = log do Actions público:** o script só imprime o número da análise; erros vão pro banco. yt-dlp roda com `--quiet` e sem saída.
+  - Teste local sem Gemini: `ANALISE_FALSA=1 node --env-file=.env.local scripts/analisar.mjs` (resposta de exemplo; Instagram simula falha de download).
+  - **Configuração:** GitHub → environment `PRD`: segredos `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY` (opcional: variável `GEMINI_MODEL`, padrão `gemini-flash-latest`). Vercel: `GITHUB_TOKEN_ANALISE` (token fine-grained só deste repo, permissão *Actions: read and write*).
 - **Status do conteúdo:** ideia → aprovada → agendada (rótulo **"No roteiro"**) → gravada → em_edicao → publicada (ou descartada).
   - Um trigger põe em `agendada` ao ligar a um encontro de gravação (`encontro_id`), e volta para `aprovada` ao tirar.
   - A ordem no roteiro fica em `ordem_gravacao`.
@@ -141,7 +154,7 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
 npm run db:start | db:stop | db:reset   # Supabase local (OrbStack); reset reaplica migrations + seed
 npm run dev                             # http://127.0.0.1:5173 (Mailpit: :54324, Studio: :54323)
 npm run typecheck && npm run build
-npm run test:db                         # 18 checagens de RLS/triggers (precisa do db local)
+npm run test:db                         # checagens de RLS/triggers (precisa do db local)
 ```
 - Depois de criar ou alterar migrations: `npm run db:reset` (o `db:start` sozinho **não** reaplica).
 - **Testes de UI:** Playwright (`playwright-core` + Chrome do sistema, `channel: 'chrome'`) em scripts temporários fora do repo. Para logar como usuário do seed, defina a senha pelo admin (`auth.admin.updateUserById`).

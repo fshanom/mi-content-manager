@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Anexo, CampoSecao, FormatoTecnico, PresetExportacao, SecaoEstrategia, VersaoSecao, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
+import type { Analise, Anexo, CampoSecao, FormatoTecnico, PresetExportacao, SecaoEstrategia, VersaoSecao, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
 import { reduzirImagem } from './imagens'
 import { format, subDays } from 'date-fns'
 
@@ -25,6 +25,7 @@ const TABELAS_REALTIME: Record<string, string[]> = {
   metas_gerais: ['meta-presenca'],
   stories: ['stories'],
   anexos: ['anexos'],
+  analises: ['analises'],
   estrategia_secoes: ['estrategia'],
   formatos_tecnicos: ['formatos'],
   exportacao_presets: ['presets'],
@@ -256,6 +257,60 @@ export async function chamarPrevia<T = unknown>(corpo: Record<string, unknown>):
   return (await r.json()) as T
 }
 
+/* ---------------- Agente de análise ---------------- */
+/** A análise mais recente de cada conteúdo (as antigas ficam só no banco). */
+export function useAnalises() {
+  return useQuery({
+    queryKey: ['analises'],
+    queryFn: async () => {
+      const lista = await ok<Analise[]>(supabase.from('analises').select('*').order('created_at', { ascending: false }))
+      const porConteudo = new Map<string, Analise>()
+      for (const a of lista) if (!porConteudo.has(a.conteudo_id)) porConteudo.set(a.conteudo_id, a)
+      return porConteudo
+    },
+  })
+}
+
+/**
+ * Pede análise ao /api/analisar (que põe na fila e acorda a tarefa do GitHub).
+ * { conteudo_id } só acorda se já tem fila (ideia nova); { conteudo_id, forcar: true } = "Analisar";
+ * { conteudo_id, video_path } = analisar o vídeo enviado; { pendentes: true } = todas as sem análise.
+ */
+export async function chamarAnalise<T = { fila: number; despachado: boolean }>(corpo: Record<string, unknown>): Promise<T> {
+  const { data } = await supabase.auth.getSession()
+  const r = await fetch('/api/analisar', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${data.session?.access_token ?? ''}`, 'content-type': 'application/json' },
+    body: JSON.stringify(corpo),
+  })
+  if (!r.ok) throw new Error((await r.json().catch(() => ({})))?.erro ?? `erro ${r.status}`)
+  return (await r.json()) as T
+}
+
+export function usePedirAnalise() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (corpo: Record<string, unknown>) => chamarAnalise(corpo),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['analises'] }),
+  })
+}
+
+/** "Enviar vídeo": sobe no bucket privado "videos" e pede a análise com ele. */
+export function useEnviarVideoAnalise() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ conteudoId, arquivo }: { conteudoId: string; arquivo: File }) => {
+      if (arquivo.size > 50 * 1024 * 1024) throw new Error('Vídeo maior que 50 MB. Corta um trecho ou manda em qualidade menor.')
+      const ext = (arquivo.name.split('.').pop() || 'mp4').toLowerCase()
+      const caminho = `conteudos/${conteudoId}/${crypto.randomUUID()}.${ext}`
+      const { error } = await supabase.storage.from('videos').upload(caminho, arquivo, { contentType: arquivo.type || 'video/mp4' })
+      if (error) throw new Error(error.message)
+      return chamarAnalise({ conteudo_id: conteudoId, video_path: caminho })
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['analises'] }),
+  })
+}
+
 /** Capa manual ("Trocar capa"): reduz o print e guarda no bucket público "miniaturas". */
 export function useTrocarCapa() {
   const qc = useQueryClient()
@@ -377,8 +432,11 @@ const BUCKET = 'anexos'
 
 async function apagarPastaDoConteudo(conteudoId: string) {
   const pasta = `conteudos/${conteudoId}`
-  const { data } = await supabase.storage.from(BUCKET).list(pasta, { limit: 1000 })
-  if (data?.length) await supabase.storage.from(BUCKET).remove(data.map((f) => `${pasta}/${f.name}`))
+  // imagens do material e vídeos enviados pra análise que ainda não foram apagados
+  for (const bucket of [BUCKET, 'videos']) {
+    const { data } = await supabase.storage.from(bucket).list(pasta, { limit: 1000 })
+    if (data?.length) await supabase.storage.from(bucket).remove(data.map((f) => `${pasta}/${f.name}`))
+  }
 }
 
 export function useAnexos(conteudoId: string | undefined) {

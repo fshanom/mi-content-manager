@@ -99,6 +99,47 @@ export interface Conteudo {
   publicacoes?: Publicacao[]
 }
 
+/* ---------- Agente de análise (Gemini) ---------- */
+export type StatusAnalise = 'na_fila' | 'analisando' | 'pronta' | 'parcial' | 'falhou'
+export type ModoAnalise = 'video' | 'youtube' | 'legenda_capa' | 'texto'
+
+/** O que o agente devolve (formato fixo, conferido pela tarefa antes de gravar). */
+export interface ResultadoAnalise {
+  /** o que acontece no vídeo, em 1–2 frases */
+  resumo: string
+  titulo: string
+  /** "dublagem com 3 cortes", "frame estático com texto"… */
+  tipo: string
+  estatico: boolean
+  formato: FormatoConteudo
+  situacoes: Situacao[]
+  precisa_apoio: boolean
+  motivo_apoio: string
+  redes: Rede[]
+  texto_na_tela: string[]
+  audio: string
+  sugestoes_texto: string[]
+  roteiro: { plano: string; duracao: string }[]
+  precisa_ter: string[]
+}
+
+export interface Analise {
+  id: string
+  conteudo_id: string
+  referencia_id: string | null
+  video_path: string | null
+  status: StatusAnalise
+  modo: ModoAnalise | null
+  origem_video: 'arquivo' | 'yt_dlp' | 'servico_pago' | 'youtube' | null
+  resultado: ResultadoAnalise | null
+  aplicados: string[]
+  erro: string | null
+  tentativas: number
+  modelo: string | null
+  created_at: string
+  updated_at: string
+}
+
 /** Uma rede de um conteúdo: quando sai, se saiu e o link. */
 export interface Publicacao {
   id: string

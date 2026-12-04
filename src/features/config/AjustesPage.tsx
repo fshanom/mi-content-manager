@@ -219,6 +219,43 @@ function AtalhoIphone() {
         </p>
       </div>
 
+      {/* 2º atalho: o vídeo em si, pra análise completa sem depender de baixar do Insta */}
+      <details className="flex flex-col gap-2 text-sm">
+        <summary className="rotulo cursor-pointer">Atalho de vídeo: análise completa (opcional)</summary>
+        <p className="mt-2 text-cinza-claro">
+          O agente analisa melhor com o vídeo. Pelo link, o Insta às vezes não deixa baixar. Com esse segundo atalho você manda o arquivo: no Reel, <em>Compartilhar → Baixar</em> (ou grava a tela),
+          e no app Fotos, <em>Compartilhar → Vídeo pra MI</em>. Até 50 MB (um Reel de até 1 minuto costuma caber).
+        </p>
+        <ol className="mt-1 flex list-decimal flex-col gap-1.5 pl-5 text-cinza-claro">
+          <li>
+            Atalho novo chamado <strong className="text-diagnostico">Vídeo pra MI</strong>, com <em>Mostrar ao Compartilhar</em> ligado e <em>Receber Mídia de Compartilhamento</em>.
+          </li>
+          <li>
+            <em>Obter Conteúdo da URL</em> com o endereço acima: método <strong>POST</strong>, o mesmo cabeçalho <code>Authorization</code> e corpo <strong>JSON</strong> com um campo de texto{' '}
+            <code>acao</code> valendo <code>preparar_video</code>.
+          </li>
+          <li>
+            <em>Obter Valor do Dicionário</em>: chave <code>upload_url</code>, do passo 2.
+          </li>
+          <li>
+            <em>Obter Conteúdo da URL</em> com o valor do passo 3: método <strong>PUT</strong>, corpo <strong>Arquivo</strong> = <em>Entrada do Atalho</em>. É aqui que o vídeo sobe.
+          </li>
+          <li>
+            <em>Obter Valor do Dicionário</em>: chave <code>caminho</code>, do passo 2 (toca no valor → <em>Selecionar Variável</em> → bloco do passo 2).
+          </li>
+          <li>
+            <em>Pedir Entrada</em> "Link do post? (opcional)", com <em>Área de Transferência</em> como resposta padrão.
+          </li>
+          <li>
+            <em>Obter Conteúdo da URL</em> com o endereço acima: <strong>POST</strong>, o cabeçalho <code>Authorization</code> e corpo <strong>JSON</strong> com <code>video</code> (passo 5) e{' '}
+            <code>url</code> (passo 6). Se quiser, acrescenta <code>titulo</code>, <code>formato</code> e <code>redes</code> como no outro atalho.
+          </li>
+          <li>
+            <em>Mostrar Notificação</em> com "Vídeo enviado: o agente já tá olhando".
+          </li>
+        </ol>
+      </details>
+
       <Botao
         variante="secundario"
         className="justify-self-start"

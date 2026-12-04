@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Botao, Campo, Selecao, Vazio } from '../../components/ui'
 import { FORMATOS, STATUS_CONTEUDO, TIPOS_ENCONTRO } from '../../lib/constantes'
-import { useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
+import { useAnalises, useConteudos, useEncontros, useExcluirConteudo, useMembros, useSalvarConteudo } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Conteudo } from '../../lib/tipos'
 import { useAlturaAutomatica } from '../../lib/useAlturaAutomatica'
 import { CampoRoteiro, Material } from './Material'
+import { SugestoesAgente } from './Analise'
 import { CheckRoteiroPronto } from './CheckRoteiroPronto'
 import { ComoGravar } from './ComoGravar'
 import { ComoExportar } from './ComoExportar'
@@ -21,6 +22,7 @@ export function ConteudoDetalhePage() {
   const { data: conteudos = [], isLoading } = useConteudos()
   const { data: membros = [] } = useMembros()
   const { data: encontros = [] } = useEncontros()
+  const { data: analises } = useAnalises()
   const salvar = useSalvarConteudo()
   const excluir = useExcluirConteudo()
   const original = conteudos.find((c) => c.id === id)
@@ -36,11 +38,24 @@ export function ConteudoDetalhePage() {
     if (original && (!c || c.id !== original.id)) setC(original)
   }, [original, c])
 
-  // Status pode mudar por fora (ex.: marcado como gravado no roteiro)
+  // Mudanças por fora (o agente preencheu o roteiro, alguém marcou como gravado no encontro, outro
+  // integrante editou): o rascunho adota os campos que a pessoa não mexeu aqui. Sem isso, o próximo
+  // "Salvar" gravava o rascunho antigo por cima.
+  const anterior = useRef(original)
   useEffect(() => {
-    if (original && c && c.id === original.id && original.status !== c.status) setC((x) => (x ? { ...x, status: original.status, encontro_id: original.encontro_id } : x))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [original?.status, original?.encontro_id])
+    const antes = anterior.current
+    anterior.current = original
+    if (!original || !antes || antes.id !== original.id) return
+    setC((x) => {
+      if (!x || x.id !== original.id) return x
+      let novo = x
+      for (const k of CAMPOS_DO_RASCUNHO) {
+        const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+        if (!igual(original[k], antes[k]) && igual(x[k], antes[k])) novo = { ...novo, [k]: original[k] }
+      }
+      return novo
+    })
+  }, [original])
 
   if (isLoading) return null
   if (!original || !c) return <Vazio>Esse conteúdo não existe mais.</Vazio>
@@ -64,6 +79,15 @@ export function ConteudoDetalhePage() {
     } catch (e) {
       setErroSalvar(e instanceof Error ? e.message : String(e))
     }
+  }
+
+  // "Aplicar" do agente: entra no rascunho e já salva (junto com o que estiver por salvar)
+  const aplicarSugestao = async (campos: Partial<Conteudo>) => {
+    const novo = { ...c, ...campos }
+    setC(novo)
+    const salvoNoBanco = await salvar.mutateAsync({ id: c.id, ...editaveis(novo), ...campos })
+    setC({ ...salvoNoBanco, referencias: original.referencias, publicacoes: original.publicacoes })
+    setSalvo(true)
   }
 
   // Compara só o que dá pra editar nesta tela (updated_at e afins mudam a cada salvamento).
@@ -104,6 +128,7 @@ export function ConteudoDetalhePage() {
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-8">
+          {analises && <SugestoesAgente conteudo={original} analise={analises.get(original.id) ?? null} aoAplicar={aplicarSugestao} />}
           {/* fora de <label>: tem botão (Imagem) dentro */}
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -188,6 +213,9 @@ export function ConteudoDetalhePage() {
     </>
   )
 }
+
+/** Campos que esta tela segura num rascunho até o "Salvar" (os outros salvam na hora). */
+const CAMPOS_DO_RASCUNHO = ['titulo', 'descricao', 'formato', 'status', 'responsavel_id', 'encontro_id'] as const
 
 /** Campos editáveis nesta tela, normalizados como vão para o banco. */
 function editaveis(c: Conteudo) {

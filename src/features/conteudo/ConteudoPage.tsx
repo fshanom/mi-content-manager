@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Clapperboard, Paperclip, Plus, SlidersHorizontal } from 'lucide-react'
+import { Clapperboard, Paperclip, Plus, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
@@ -7,15 +7,16 @@ import { Kanban } from '../../components/kanban/Kanban'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Alternador, Avatar, Botao, Chip, Selecao, Vazio } from '../../components/ui'
 import { FORMATOS, REDES, SITUACOES, STATUS_CONTEUDO, rotuloDe } from '../../lib/constantes'
-import { useConteudos, useEncontros, useMembros, useResumoAnexos, useSalvarConteudo } from '../../lib/dados'
+import { useAnalises, useConteudos, useEncontros, useMembros, usePedirAnalise, useResumoAnexos, useSalvarConteudo } from '../../lib/dados'
 import { dataLocal, fmt } from '../../lib/datas'
 import { proximaData } from '../../lib/publicacoes'
-import type { Conteudo, Encontro, FormatoConteudo, Membro, Rede, Situacao, StatusConteudo } from '../../lib/tipos'
+import type { Analise, Conteudo, Encontro, FormatoConteudo, Membro, Rede, Situacao, StatusConteudo } from '../../lib/tipos'
 import { CapturaRapida } from './CapturaRapida'
 import { Ritmo } from './Ritmo'
 import { IconePlataforma, MiniaturasReferencias } from './Referencias'
 import { TagRoteiro } from './TagRoteiro'
 import { TagsGravacao } from './ComoGravar'
+import { TagAnalise } from './Analise'
 
 type Visao = 'kanban' | 'lista' | 'cronograma'
 const COLUNAS = STATUS_CONTEUDO.filter((s) => s.id !== 'descartada')
@@ -28,6 +29,18 @@ export function ConteudoPage() {
   const { data: encontros = [] } = useEncontros()
   const salvar = useSalvarConteudo()
   const { data: resumoAnexos } = useResumoAnexos()
+  const { data: analises } = useAnalises()
+  const pedirAnalise = usePedirAnalise()
+  // em andamento e nunca analisadas (as antigas, de antes do agente, ou as escritas à mão)
+  const semAnalise = analises ? conteudos.filter((c) => c.status !== 'publicada' && c.status !== 'descartada' && !analises.has(c.id)).length : 0
+  const analisarPendentes = async () => {
+    if (!confirm(`Pedir pro agente analisar ${semAnalise} ideia(s) que ele ainda não viu? Vão entrando aos poucos.`)) return
+    try {
+      await pedirAnalise.mutateAsync({ pendentes: true })
+    } catch (e) {
+      alert(`Não deu pra pedir a análise: ${e instanceof Error ? e.message : e}`)
+    }
+  }
   const navegar = useNavigate()
   const [capturando, setCapturando] = useState(false)
   const [visao, setVisao] = useState<Visao>(() => (localStorage.getItem('visao-conteudo') as Visao) || 'kanban')
@@ -123,6 +136,11 @@ export function ConteudoPage() {
               Limpar
             </Botao>
           )}
+          {semAnalise > 0 && (
+            <Botao variante="fantasma" className="sm:ml-auto" disabled={pedirAnalise.isPending} onClick={analisarPendentes}>
+              <Sparkles size={13} /> Analisar pendentes ({semAnalise})
+            </Botao>
+          )}
         </div>
       </div>
 
@@ -136,7 +154,7 @@ export function ConteudoPage() {
           itens={filtrados}
           colunaDe={(c) => c.status}
           aoMover={(id, status, ordem) => salvar.mutate({ id, status, ordem })}
-          renderCard={(c) => <CardConteudo c={c} membro={membro(c.responsavel_id)} encontro={encontro(c.encontro_id)} anexos={resumoAnexos?.get(c.id)} aoAbrir={() => navegar(`/conteudo/${c.id}`)} />}
+          renderCard={(c) => <CardConteudo c={c} membro={membro(c.responsavel_id)} encontro={encontro(c.encontro_id)} anexos={resumoAnexos?.get(c.id)} analise={analises ? (analises.get(c.id) ?? null) : undefined} aoAbrir={() => navegar(`/conteudo/${c.id}`)} />}
         />
       ) : (
         <ListaConteudos conteudos={filtrados} membro={membro} encontro={encontro} aoAbrir={(c) => navegar(`/conteudo/${c.id}`)} />
@@ -147,7 +165,22 @@ export function ConteudoPage() {
   )
 }
 
-export function CardConteudo({ c, membro, encontro, anexos, aoAbrir }: { c: Conteudo; membro?: Membro; encontro?: Encontro; anexos?: { total: number; final: boolean }; aoAbrir: () => void }) {
+export function CardConteudo({
+  c,
+  membro,
+  encontro,
+  anexos,
+  analise,
+  aoAbrir,
+}: {
+  c: Conteudo
+  membro?: Membro
+  encontro?: Encontro
+  anexos?: { total: number; final: boolean }
+  /** undefined = não mostrar nada sobre o agente (ainda carregando ou fora do board) */
+  analise?: Analise | null
+  aoAbrir: () => void
+}) {
   return (
     <article onClick={aoAbrir} className="card cursor-pointer p-3 transition hover:border-white/15">
       <div className="flex gap-3">
@@ -169,6 +202,7 @@ export function CardConteudo({ c, membro, encontro, anexos, aoAbrir }: { c: Cont
         {proximaData(c) && <Chip>↗ {fmt(dataLocal(proximaData(c)!), 'dd/MM')}</Chip>}
         <TagRoteiro c={c} />
         <TagsGravacao c={c} />
+        {analise !== undefined && <TagAnalise c={c} analise={analise} />}
         {anexos?.final && <Chip className="!border-diagnostico/50 !text-diagnostico">Final</Chip>}
         {anexos && anexos.total > 0 && (
           <span className="flex items-center gap-0.5 text-[11px] text-cinza-escuro" title={`${anexos.total} anexo(s)`}>

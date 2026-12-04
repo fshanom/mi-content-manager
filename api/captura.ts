@@ -7,6 +7,10 @@ import { createClient } from '@supabase/supabase-js'
  *
  *   GET  /api/captura?url=…  → { titulo, plataforma }   (sugestão de título pro Atalho mostrar)
  *   POST /api/captura        → { url, titulo?, formato?, redes? } cria a ideia e a referência
+ *
+ * Vídeo (compartilhado do Fotos, pra análise completa sem depender de baixar do Insta):
+ *   POST { acao: 'preparar_video', nome? } → { upload_url, caminho }  (o Atalho faz PUT do arquivo no upload_url)
+ *   POST { video: caminho, url?, titulo?, formato?, redes? } → cria a ideia com o vídeo e já pede a análise
  */
 
 const FORMATOS: Record<string, string> = {
@@ -68,6 +72,20 @@ async function guardarCapa(req: VercelRequest, token: string, referenciaId: stri
   }
 }
 
+/** Acorda o agente de análise (a fila já foi criada). Nunca derruba a captura. */
+async function acordarAnalise(req: VercelRequest, token: string, conteudoId: string) {
+  try {
+    await fetch(`${base(req)}/api/analisar`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ conteudo_id: conteudoId }),
+      signal: AbortSignal.timeout(9000),
+    })
+  } catch {
+    /* fica na fila: a varredura de hora em hora pega */
+  }
+}
+
 /** Atalhos mandam a lista como array, ou como texto separado por linha/vírgula. */
 function listaDeRedes(entrada: unknown): string[] {
   const bruto = Array.isArray(entrada) ? entrada : String(entrada ?? '').split(/[\n,;]+/)
@@ -98,15 +116,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') return res.status(405).json({ erro: 'use GET ou POST' })
 
   const corpo = (typeof req.body === 'string' ? safeJson(req.body) : req.body) ?? {}
+
+  // 1º passo do vídeo: endereço temporário pro Atalho mandar o arquivo direto pro Storage
+  // (a Vercel só aceita corpo de até ~4 MB; um Reel passa disso fácil)
+  if (corpo.acao === 'preparar_video') {
+    const ext = String(corpo.nome ?? '').match(/\.(mp4|mov|m4v|webm)$/i)?.[1]?.toLowerCase() ?? 'mov'
+    const caminho = `atalho/${dono.membro_id}/${crypto.randomUUID()}.${ext}`
+    const { data, error } = await supabase.storage.from('videos').createSignedUploadUrl(caminho)
+    if (error || !data) return res.status(500).json({ erro: error?.message ?? 'não deu pra preparar o envio' })
+    return res.status(200).json({ upload_url: data.signedUrl, caminho })
+  }
+
+  const video = corpo.video ? String(corpo.video) : null
+  if (video && !video.startsWith(`atalho/${dono.membro_id}/`)) return res.status(400).json({ erro: 'vídeo inválido' })
   const url = extrairUrl(corpo.url)
-  if (!url) return res.status(400).json({ erro: 'url inválida', recebido: corpo.url ?? null })
+  if (!url && !video) return res.status(400).json({ erro: 'url inválida', recebido: corpo.url ?? null })
 
   const formato = corpo.formato ? FORMATOS[normalizar(corpo.formato)] : 'video_curto'
   if (!formato) return res.status(400).json({ erro: `formato inválido: ${corpo.formato}` })
   const redes = listaDeRedes(corpo.redes)
 
-  const plataforma = plataformaDe(url)
-  const sugestao = await previa(req, token, url)
+  const plataforma = url ? plataformaDe(url) : null
+  const sugestao = url ? await previa(req, token, url) : { titulo: null, embed_url: null }
   const titulo = String(corpo.titulo ?? '').trim().slice(0, 200) || sugestao.titulo || 'Ideia sem título'
 
   const { data: conteudo, error } = await supabase
@@ -115,6 +146,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .select('id, titulo')
     .single()
   if (error || !conteudo) return res.status(500).json({ erro: error?.message ?? 'não salvou' })
+
+  if (video) {
+    // o vídeo passa pra pasta do conteúdo e entra na fila ANTES da referência (o gatilho vê a fila e não duplica)
+    const destino = `conteudos/${conteudo.id}/${video.split('/').pop()}`
+    const { error: erroMover } = await supabase.storage.from('videos').move(video, destino)
+    if (erroMover) {
+      await supabase.from('conteudos').delete().eq('id', conteudo.id)
+      return res.status(400).json({ erro: 'o vídeo não chegou: tenta de novo' })
+    }
+    await supabase.from('analises').insert({ conteudo_id: conteudo.id, video_path: destino, pedido_por: dono.membro_id })
+  }
+
+  if (!url) {
+    await acordarAnalise(req, token, conteudo.id)
+    return res.status(200).json({ ok: true, id: conteudo.id, titulo: conteudo.titulo })
+  }
 
   const { data: ref, error: erroRef } = await supabase
     .from('referencias')
@@ -128,6 +175,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // a capa vem antes de responder: numa função serverless, trabalho depois da resposta pode ser cortado
   await guardarCapa(req, token, ref.id)
+  await acordarAnalise(req, token, conteudo.id)
 
   return res.status(200).json({ ok: true, id: conteudo.id, titulo: conteudo.titulo })
 }

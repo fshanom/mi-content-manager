@@ -51,3 +51,6 @@ from conteudos c where c.id = p.conteudo_id and c.titulo like 'Como nasceu%' and
 insert into referencias (conteudo_id, url, plataforma, nota)
 select id, 'https://www.instagram.com/reel/exemplo/', 'instagram', 'Gostei do enquadramento fechado.'
 from conteudos where titulo = 'Bateria em 15 segundos';
+
+-- os exemplos acima não são "ideias novas pra analisar": esvazia a fila que o gatilho criou
+delete from analises;
