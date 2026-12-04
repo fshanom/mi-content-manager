@@ -268,6 +268,8 @@ export function useAnalises() {
       for (const a of lista) if (!porConteudo.has(a.conteudo_id)) porConteudo.set(a.conteudo_id, a)
       return porConteudo
     },
+    // enquanto tiver análise pendente, confere a cada 15 s (não depende só do realtime)
+    refetchInterval: (q) => ([...(q.state.data?.values() ?? [])].some((a) => a.status === 'na_fila' || a.status === 'analisando') ? 15000 : false),
   })
 }
 

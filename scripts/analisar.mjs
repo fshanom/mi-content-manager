@@ -70,8 +70,10 @@ async function principal() {
       await analisar(minha)
     } catch (e) {
       const erro = String(e?.message ?? e).slice(0, 500)
-      await db.from('analises').update({ status: 'falhou', erro }).eq('id', minha.id)
-      log(minha.id, 'falhou')
+      const { error: erroFalha } = await db.from('analises').update({ status: 'falhou', erro }).eq('id', minha.id)
+      // o motivo fica no banco (o log é público); aqui só a etapa
+      log(minha.id, erroFalha ? 'falhou e nem o erro foi gravado' : 'falhou')
+      if (erroFalha) process.exitCode = 1
     }
   }
   console.log(`${feitas} análise(s) nesta rodada.`)
@@ -93,10 +95,13 @@ async function analisar(a) {
     const resultado = conferir(bruto)
     const aplicados = await preencherVazios(c, resultado)
     const status = material.modo === 'legenda_capa' ? 'parcial' : 'pronta'
-    await db
+    const { data: gravada, error: erroGravar } = await db
       .from('analises')
       .update({ status, modo: material.modo, origem_video: material.origem ?? null, resultado, aplicados, modelo: FALSA ? 'falso' : MODELO, erro: material.aviso ?? null })
       .eq('id', a.id)
+      .select('id')
+    // sem isso, um erro na gravação deixava a análise presa em "analisando"
+    if (erroGravar || !gravada?.length) throw new Error(`não deu pra gravar o resultado: ${erroGravar?.message ?? 'nenhuma linha'}`)
     // vídeo enviado: só servia pra análise
     if (a.video_path) await db.storage.from('videos').remove([a.video_path])
     log(a.id, status)
