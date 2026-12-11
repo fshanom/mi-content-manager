@@ -1,9 +1,11 @@
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, Images, Play, Plus, Star, Trash2, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useExcluirReferencia, useGalerias, useSalvarGaleria, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
-import type { Galeria, Referencia } from '../../lib/tipos'
+import { Link, useNavigate } from 'react-router-dom'
+import { Botao, Modal } from '../../components/ui'
+import { useEncontros, useExcluirReferencia, useGalerias, useSalvarGaleria, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
+import { fmt } from '../../lib/datas'
+import type { Encontro, Galeria, Referencia } from '../../lib/tipos'
 import { IconePlataforma, playerVertical } from '../conteudo/Referencias'
 import { buscandoCapa, rotuloTipoGaleria, useImagensDasReferencias } from './util'
 
@@ -47,31 +49,139 @@ export function GaleriasLigadas({
   return (
     <section className={clsx('flex flex-col gap-2', className)}>
       <h2 className="rotulo">{titulo}</h2>
-      {lista.map((g) => {
-        const imagens = g.referencias.map(src).filter((x): x is string => !!x).slice(0, 5)
-        return (
-          <Link key={g.id} to={`/galerias/${g.id}`} className="card flex items-center gap-3 p-3 transition hover:bg-funeral-3">
-            {imagens.length > 0 ? (
-              <span className="flex shrink-0 -space-x-3">
-                {imagens.map((s, i) => (
-                  <img key={i} src={s} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded-lg border-2 border-funeral-2 object-cover" />
-                ))}
-              </span>
-            ) : (
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-funeral-3 text-cinza-escuro">
-                <Images size={18} />
-              </span>
-            )}
+      {lista.map((g) => (
+        <CartaoGaleriaLigada key={g.id} g={g} src={src} />
+      ))}
+    </section>
+  )
+}
+
+/** Linha compacta de uma galeria: miniaturas, nome, tipo e quantas referências. */
+export function CartaoGaleriaLigada({
+  g,
+  src,
+  aoDesligar,
+}: {
+  g: Galeria
+  src: (r: Referencia) => string | null
+  aoDesligar?: () => void
+}) {
+  const imagens = g.referencias.map(src).filter((x): x is string => !!x).slice(0, 5)
+  const n = g.referencias.length
+  return (
+    <div className="card flex items-center gap-1 pr-2 transition hover:bg-funeral-3">
+      <Link to={`/galerias/${g.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3">
+        {imagens.length > 0 ? (
+          <span className="flex shrink-0 -space-x-3">
+            {imagens.map((s, i) => (
+              <img key={i} src={s} alt="" referrerPolicy="no-referrer" className="h-12 w-12 rounded-lg border-2 border-funeral-2 object-cover" />
+            ))}
+          </span>
+        ) : (
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-funeral-3 text-cinza-escuro">
+            <Images size={18} />
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{g.titulo}</span>
+          <span className="block truncate text-xs text-cinza-claro">
+            {rotuloTipoGaleria(g.tipo)} · {n ? `${n} ${n === 1 ? 'referência' : 'referências'}` : 'vazia ainda'}
+          </span>
+        </span>
+        <ChevronRight size={16} className="shrink-0 text-cinza-escuro" />
+      </Link>
+      {aoDesligar && (
+        <button type="button" onClick={aoDesligar} aria-label={`Desligar "${g.titulo}" desse encontro`} title="Desligar desse encontro" className="shrink-0 rounded-full p-2 text-cinza-escuro hover:text-diagnostico">
+          <X size={15} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Referências na tela do encontro: as galerias ligadas a ele, com "+ Nova galeria" (já ligada)
+ * e "Ligar galeria" (uma que já existe). Sem nenhuma, vira um convite compacto.
+ */
+export function ReferenciasDoEncontro({ encontro, className }: { encontro: Encontro; className?: string }) {
+  const { data: galerias = [], isLoading } = useGalerias()
+  const { data: encontros = [] } = useEncontros()
+  const salvar = useSalvarGaleria()
+  const navegar = useNavigate()
+  const [ligando, setLigando] = useState(false)
+  const ligadas = galerias.filter((g) => g.encontro_id === encontro.id)
+  const outras = galerias.filter((g) => g.encontro_id !== encontro.id)
+  const src = useImagensDasReferencias(galerias.flatMap((g) => g.referencias))
+
+  if (isLoading) return null
+
+  const criar = async () => {
+    // gravação vira galeria de gravação; o resto começa como ensaio de fotos (dá pra trocar na galeria)
+    const g = await salvar.mutateAsync({ titulo: encontro.titulo, tipo: encontro.tipo === 'gravacao' ? 'gravacao' : 'fotos', encontro_id: encontro.id })
+    navegar(`/galerias/${g.id}`)
+  }
+  const ligar = (g: Galeria) => {
+    salvar.mutate({ id: g.id, encontro_id: encontro.id })
+    setLigando(false)
+  }
+
+  const botoes = (
+    <>
+      <Botao variante={ligadas.length ? 'fantasma' : 'secundario'} onClick={criar} disabled={salvar.isPending}>
+        <Plus size={14} /> Nova galeria
+      </Botao>
+      {outras.length > 0 && (
+        <Botao variante="fantasma" onClick={() => setLigando(true)}>
+          <Link2 size={14} /> Ligar galeria
+        </Botao>
+      )}
+    </>
+  )
+  const quando = (g: Galeria) => {
+    const e = encontros.find((x) => x.id === g.encontro_id)
+    return e ? `ligada a ${e.titulo} (${fmt(e.inicio, 'dd/MM')})` : undefined
+  }
+  const escolher = (
+    <Modal aberto={ligando} aoFechar={() => setLigando(false)} titulo="Ligar uma galeria">
+      <div className="flex flex-col gap-2">
+        {outras.map((g) => (
+          <button key={g.id} type="button" onClick={() => ligar(g)} className="card flex items-center gap-3 p-2.5 text-left transition hover:bg-funeral-3">
+            <MosaicoGaleria g={g} src={src} className="h-14 w-14 shrink-0 rounded-lg" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">{g.titulo}</span>
-              <span className="block text-xs text-cinza-claro">
-                {rotuloTipoGaleria(g.tipo)} · {g.referencias.length} {g.referencias.length === 1 ? 'referência' : 'referências'}
+              <span className="block truncate text-xs text-cinza-claro">
+                {rotuloTipoGaleria(g.tipo)} · {g.referencias.length} ref.{quando(g) ? ` · ${quando(g)}` : ''}
               </span>
             </span>
-            <ChevronRight size={16} className="shrink-0 text-cinza-escuro" />
-          </Link>
-        )
-      })}
+          </button>
+        ))}
+        <p className="mt-1 text-xs text-cinza-escuro">Se ela estava ligada a outro encontro, passa pra esse.</p>
+      </div>
+    </Modal>
+  )
+
+  if (!ligadas.length)
+    return (
+      <section className={clsx('card flex flex-wrap items-center gap-3 p-4', className)}>
+        <Images size={16} className="text-cinza-claro" />
+        <p className="min-w-[12rem] flex-1 text-sm text-cinza-claro">Tem referência pra esse dia? Cria uma galeria.</p>
+        <div className="flex flex-wrap gap-2">{botoes}</div>
+        {salvar.isError && <p className="w-full text-xs text-[#d8a59a]">Não deu: {salvar.error.message}</p>}
+        {escolher}
+      </section>
+    )
+
+  return (
+    <section className={clsx('flex flex-col gap-2', className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="rotulo">Referências</h2>
+        <div className="flex flex-wrap gap-1">{botoes}</div>
+      </div>
+      {ligadas.map((g) => (
+        <CartaoGaleriaLigada key={g.id} g={g} src={src} aoDesligar={() => salvar.mutate({ id: g.id, encontro_id: null })} />
+      ))}
+      {salvar.isError && <p className="text-xs text-[#d8a59a]">Não deu: {salvar.error.message}</p>}
+      {escolher}
     </section>
   )
 }
