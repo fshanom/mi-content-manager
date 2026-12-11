@@ -91,10 +91,34 @@ export interface Galeria {
   encontro_id: string | null
   conteudo_id: string | null
   capa_ref_id: string | null
+  /** código do link público (/g/<código>); null = não compartilhada */
+  link_publico: string | null
+  compartilhada_em: string | null
   criado_por: string | null
   created_at: string
   updated_at: string
   referencias: Referencia[]
+}
+
+/** O que o link público entrega (api/galeria-publica.ts): só o necessário pra ver. */
+export interface ReferenciaPublica {
+  id: string
+  url: string | null
+  plataforma: Plataforma
+  titulo: string | null
+  nota: string | null
+  etiquetas: string[]
+  embed_url: string | null
+  /** capa guardada ou link temporário da imagem enviada */
+  imagem: string | null
+}
+export interface GaleriaPublica {
+  titulo: string
+  tipo: TipoGaleria
+  briefing: string | null
+  encontro: { titulo: string; inicio: string } | null
+  capa_ref_id: string | null
+  referencias: ReferenciaPublica[]
 }
 
 export interface Conteudo {

@@ -19,6 +19,8 @@ import { useEuMembro } from './lib/dados'
 
 // O calendário é pesado: carrega só quando abre a Agenda
 const AgendaPage = lazy(() => import('./features/agenda/AgendaPage').then((m) => ({ default: m.AgendaPage })))
+// Galeria aberta por link público: sem login, carrega só quando alguém abre
+const GaleriaPublicaPage = lazy(() => import('./features/galerias/GaleriaPublicaPage'))
 
 const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true } } })
 
@@ -70,7 +72,11 @@ export default function App() {
     <QueryClientProvider client={qc}>
       <AuthProvider>
         <BrowserRouter>
-          <Portao />
+          <Routes>
+            {/* link público da galeria: fica antes do login */}
+            <Route path="g/:token" element={<Suspense fallback={<Carregando />}><GaleriaPublicaPage /></Suspense>} />
+            <Route path="*" element={<Portao />} />
+          </Routes>
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

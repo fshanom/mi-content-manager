@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, ImagePlus, Link2, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Copy, ExternalLink, ImagePlus, Link2, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Botao, Campo, GrupoCampo, Selecao, Vazio } from '../../components/ui'
@@ -8,7 +8,7 @@ import { chamarPrevia, useConteudos, useEncontros, useEnviarImagensGaleria, useE
 import type { Galeria } from '../../lib/tipos'
 import { useAlturaAutomatica } from '../../lib/useAlturaAutomatica'
 import { ItemGrade, VerReferencia } from './componentes'
-import { etiquetasSugeridas, opcoesDeEncontro, useImagensDasReferencias } from './util'
+import { buscandoCapa, enderecoPublico, etiquetasSugeridas, novoCodigoPublico, opcoesDeEncontro, useImagensDasReferencias } from './util'
 
 export function GaleriaPage() {
   const { id } = useParams()
@@ -165,6 +165,7 @@ function PainelGaleria({ g }: { g: Galeria }) {
               Ver o conteúdo →
             </Link>
           )}
+          <CompartilharGaleria g={g} />
           <Botao
             variante="perigo"
             className="self-start !px-0"
@@ -259,7 +260,7 @@ function PainelGaleria({ g }: { g: Galeria }) {
         {visiveis.length ? (
           <div className="columns-2 gap-3 sm:columns-3 lg:columns-4">
             {visiveis.map((r, i) => (
-              <ItemGrade key={r.id} r={r} src={src(r)} capa={g.capa_ref_id === r.id} aoAbrir={() => setAberta(i)} />
+              <ItemGrade key={r.id} r={r} src={src(r)} capa={g.capa_ref_id === r.id} buscando={buscandoCapa(r)} aoAbrir={() => setAberta(i)} />
             ))}
           </div>
         ) : (
@@ -271,6 +272,73 @@ function PainelGaleria({ g }: { g: Galeria }) {
         <VerReferencia g={g} refs={visiveis} indice={aberta} src={src} opcoesEtiquetas={opcoesEtiquetas} aoMudarIndice={setAberta} aoFechar={fecharVisor} />
       )}
     </>
+  )
+}
+
+/** Link público pra ver (fotógrafo, diretor do clipe…): criar, copiar, gerar outro, parar. */
+function CompartilharGaleria({ g }: { g: Galeria }) {
+  const salvar = useSalvarGaleria()
+  const [copiado, setCopiado] = useState(false)
+  const endereco = g.link_publico ? enderecoPublico(g.link_publico) : null
+  const podeCompartilhar = typeof navigator !== 'undefined' && 'share' in navigator
+
+  const criar = () => salvar.mutate({ id: g.id, link_publico: novoCodigoPublico(), compartilhada_em: new Date().toISOString() })
+  const copiar = async () => {
+    if (!endereco) return
+    await navigator.clipboard.writeText(endereco)
+    setCopiado(true)
+    setTimeout(() => setCopiado(false), 2000)
+  }
+
+  return (
+    <div className="card flex flex-col gap-3 p-4">
+      <span className="rotulo flex items-center gap-1.5">
+        <Share2 size={12} /> Link pra ver
+      </span>
+      {!endereco ? (
+        <>
+          <p className="text-xs text-cinza-claro">Manda pro fotógrafo ou pra quem vai filmar. Abre sem login e não dá pra editar.</p>
+          <Botao variante="secundario" className="self-start" onClick={criar} disabled={salvar.isPending}>
+            <Link2 size={13} /> Criar link de visualização
+          </Botao>
+        </>
+      ) : (
+        <>
+          <input readOnly value={endereco} aria-label="Link público da galeria" onFocus={(e) => e.target.select()} className="campo !py-1.5 text-xs" />
+          <div className="flex flex-wrap gap-2">
+            <Botao variante="secundario" onClick={copiar}>
+              {copiado ? <Check size={13} /> : <Copy size={13} />} {copiado ? 'Copiado' : 'Copiar'}
+            </Botao>
+            {podeCompartilhar && (
+              <Botao variante="secundario" onClick={() => navigator.share({ title: g.titulo, url: endereco }).catch(() => {})}>
+                <Share2 size={13} /> Mandar
+              </Botao>
+            )}
+            <a href={endereco} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-cinza-claro hover:text-diagnostico">
+              <ExternalLink size={13} /> Abrir
+            </a>
+          </div>
+          <p className="text-xs text-cinza-escuro">Quem tiver o link vê as imagens, as notas e as etiquetas. Não precisa de login.</p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <button
+              type="button"
+              onClick={() => confirm('O link de agora para de funcionar. Gerar um novo?') && criar()}
+              className="text-cinza-claro hover:text-diagnostico"
+            >
+              Gerar link novo
+            </button>
+            <button
+              type="button"
+              onClick={() => confirm('Parar de compartilhar? O link para de funcionar na hora.') && salvar.mutate({ id: g.id, link_publico: null, compartilhada_em: null })}
+              className="text-[#d8a59a] hover:opacity-80"
+            >
+              Parar de compartilhar
+            </button>
+          </div>
+        </>
+      )}
+      {salvar.isError && <p className="text-xs text-[#d8a59a]">Não deu: {salvar.error.message}</p>}
+    </div>
   )
 }
 

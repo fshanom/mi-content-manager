@@ -17,6 +17,14 @@ export function useImagensDasReferencias(refs: Referencia[]) {
 /** Recém-criada: o servidor ainda está buscando a capa. */
 export const buscandoCapa = (r: Referencia) => !!r.url && !r.thumbnail_url && !r.miniatura_status && Date.now() - new Date(r.created_at).getTime() < 60_000
 
+/** Código aleatório do link público (24 caracteres, seguro pra URL). */
+export function novoCodigoPublico() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18))
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export const enderecoPublico = (codigo: string) => `${window.location.origin}/g/${codigo}`
+
 /** Opções de encontro pro select: os próximos primeiro, depois os que já passaram. */
 export function opcoesDeEncontro(encontros: Encontro[]) {
   const agora = Date.now() - 86400000

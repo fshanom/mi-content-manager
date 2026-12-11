@@ -1,4 +1,4 @@
-import { CalendarDays, Plus } from 'lucide-react'
+import { CalendarDays, Plus, Share2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Cabecalho } from '../../components/Layout'
@@ -55,6 +55,11 @@ function CartaoGaleria({ g, encontro, src }: { g: Galeria; encontro?: Encontro; 
           {encontro && (
             <Chip>
               <CalendarDays size={10} /> {fmt(encontro.inicio, 'dd/MM')}
+            </Chip>
+          )}
+          {g.link_publico && (
+            <Chip>
+              <Share2 size={10} /> compartilhada
             </Chip>
           )}
         </div>

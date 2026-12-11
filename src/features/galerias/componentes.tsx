@@ -1,13 +1,13 @@
 import clsx from 'clsx'
 import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, Images, Link2, Play, Plus, Star, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Botao, Modal } from '../../components/ui'
 import { useEncontros, useExcluirReferencia, useGalerias, useSalvarGaleria, useSalvarReferencia, useTrocarCapa } from '../../lib/dados'
 import { fmt } from '../../lib/datas'
 import type { Encontro, Galeria, Referencia } from '../../lib/tipos'
 import { IconePlataforma, playerVertical } from '../conteudo/Referencias'
-import { buscandoCapa, rotuloTipoGaleria, useImagensDasReferencias } from './util'
+import { rotuloTipoGaleria, useImagensDasReferencias } from './util'
 
 /** Capa da galeria: a escolhida ou um mosaico das primeiras imagens. */
 export function MosaicoGaleria({ g, src, className }: { g: Galeria; src: (r: Referencia) => string | null; className?: string }) {
@@ -187,10 +187,21 @@ export function ReferenciasDoEncontro({ encontro, className }: { encontro: Encon
 }
 
 /** Um item da grade: a imagem na proporção dela, com rede, play, nota e etiquetas. */
-export function ItemGrade({ r, src, capa, aoAbrir }: { r: Referencia; src: string | null; capa: boolean; aoAbrir: () => void }) {
+export function ItemGrade({
+  r,
+  src,
+  capa,
+  buscando = false,
+  aoAbrir,
+}: {
+  r: ItemVisivel
+  src: string | null
+  capa: boolean
+  buscando?: boolean
+  aoAbrir: () => void
+}) {
   const [quebrou, setQuebrou] = useState(false)
   const imagem = src && !quebrou ? src : null
-  const buscando = buscandoCapa(r)
   return (
     <button type="button" onClick={aoAbrir} className="card mb-3 block w-full break-inside-avoid overflow-hidden text-left transition hover:border-white/25">
       <span className="relative block">
@@ -286,7 +297,101 @@ export function EditorEtiquetas({ valor, opcoes, aoMudar }: { valor: string[]; o
   )
 }
 
-/** Tela cheia: player ou imagem grande, com nota, etiquetas, capa e excluir. ← → passam. */
+/** O que a grade e a tela cheia precisam de uma referência (serve pro app e pro link público). */
+export type ItemVisivel = Pick<Referencia, 'id' | 'url' | 'plataforma' | 'titulo' | 'nota' | 'etiquetas' | 'embed_url'>
+
+/**
+ * Tela cheia: player ou imagem grande, ← → passam, Esc fecha.
+ * O painel do lado (embaixo no celular) é de quem usa: edição no app, só leitura no link público.
+ */
+export function Visor({
+  item,
+  imagem,
+  indice,
+  total,
+  rotuloAbrir = 'Abrir no app',
+  aoMudarIndice,
+  aoFechar,
+  children,
+}: {
+  item: ItemVisivel
+  imagem: string | null
+  indice: number
+  total: number
+  rotuloAbrir?: string
+  aoMudarIndice: (i: number) => void
+  aoFechar: () => void
+  children: ReactNode
+}) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const digitando = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)
+      if (e.key === 'Escape') aoFechar()
+      else if (!digitando && e.key === 'ArrowLeft' && indice > 0) aoMudarIndice(indice - 1)
+      else if (!digitando && e.key === 'ArrowRight' && indice < total - 1) aoMudarIndice(indice + 1)
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [indice, total, aoFechar, aoMudarIndice])
+
+  return (
+    <div role="dialog" aria-label="Ver referência" className="fixed inset-0 z-50 flex flex-col bg-[#0b0c0d]">
+      <div className="flex items-center gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-sm text-cinza-claro">
+        <IconePlataforma p={item.plataforma} />
+        <span className="min-w-0 flex-1 truncate">{item.titulo || item.url || 'Imagem'}</span>
+        <span className="shrink-0 font-pixel text-xs">
+          {indice + 1}/{total}
+        </span>
+        {item.url && (
+          <a href={item.url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-diagnostico">
+            <ExternalLink size={14} /> <span className="hidden sm:inline">{rotuloAbrir}</span>
+          </a>
+        )}
+        <button onClick={aoFechar} aria-label="Fechar" className="shrink-0 text-diagnostico">
+          <X size={22} />
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        <div className="relative flex min-h-[45dvh] flex-1 items-center justify-center p-3 lg:min-h-0">
+          {item.embed_url ? (
+            <iframe
+              key={item.id}
+              src={item.embed_url}
+              title="Player da referência"
+              allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
+              allowFullScreen
+              className={playerVertical(item) ? 'aspect-[9/16] h-[70dvh] max-w-full rounded-lg border-0 bg-funeral lg:h-full' : 'aspect-video w-full max-w-5xl rounded-lg border-0 bg-funeral'}
+            />
+          ) : imagem ? (
+            <img src={imagem} alt={item.titulo ?? ''} referrerPolicy="no-referrer" className="max-h-[70dvh] max-w-full rounded-lg object-contain lg:max-h-full" />
+          ) : (
+            <a href={item.url ?? undefined} target="_blank" rel="noreferrer" className="card flex flex-col items-center gap-3 p-8 text-center text-cinza-claro hover:text-diagnostico">
+              <IconePlataforma p={item.plataforma} size={28} />
+              <span className="text-sm">Sem prévia. Toca pra abrir o link.</span>
+            </a>
+          )}
+          {indice > 0 && (
+            <button onClick={() => aoMudarIndice(indice - 1)} aria-label="Anterior" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-diagnostico hover:bg-black/80">
+              <ChevronLeft size={22} />
+            </button>
+          )}
+          {indice < total - 1 && (
+            <button onClick={() => aoMudarIndice(indice + 1)} aria-label="Próxima" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-diagnostico hover:bg-black/80">
+              <ChevronRight size={22} />
+            </button>
+          )}
+        </div>
+
+        <aside className="flex shrink-0 flex-col gap-5 border-t border-white/10 bg-funeral-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:w-80 lg:overflow-y-auto lg:border-l lg:border-t-0">
+          {children}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+/** Tela cheia no app: nota, etiquetas, capa, trocar imagem e excluir. */
 export function VerReferencia({
   g,
   refs,
@@ -312,135 +417,74 @@ export function VerReferencia({
   const seletor = useRef<HTMLInputElement>(null)
   const [erro, setErro] = useState('')
 
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      const digitando = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)
-      if (e.key === 'Escape') aoFechar()
-      else if (!digitando && e.key === 'ArrowLeft' && indice > 0) aoMudarIndice(indice - 1)
-      else if (!digitando && e.key === 'ArrowRight' && indice < refs.length - 1) aoMudarIndice(indice + 1)
-    }
-    window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
-  }, [indice, refs.length, aoFechar, aoMudarIndice])
-
   if (!r) return null
   const imagem = src(r)
   const ehCapa = g.capa_ref_id === r.id
 
   return (
-    <div role="dialog" aria-label="Ver referência" className="fixed inset-0 z-50 flex flex-col bg-[#0b0c0d]">
-      <div className="flex items-center gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-sm text-cinza-claro">
-        <IconePlataforma p={r.plataforma} />
-        <span className="min-w-0 flex-1 truncate">{r.titulo || r.url || 'Imagem'}</span>
-        <span className="shrink-0 font-pixel text-xs">
-          {indice + 1}/{refs.length}
+    <Visor item={r} imagem={imagem} indice={indice} total={refs.length} aoMudarIndice={aoMudarIndice} aoFechar={aoFechar}>
+      <label className="flex flex-col gap-1.5">
+        <span className="rotulo">Nota</span>
+        <textarea
+          key={r.id}
+          rows={3}
+          defaultValue={r.nota ?? ''}
+          placeholder="O que chamou atenção aqui?"
+          onBlur={(e) => e.target.value !== (r.nota ?? '') && salvarRef.mutate({ id: r.id, nota: e.target.value || null })}
+          className="campo"
+        />
+      </label>
+      <div role="group" aria-label="Etiquetas" className="flex flex-col gap-1.5">
+        <span className="rotulo" aria-hidden>
+          Etiquetas
         </span>
-        {r.url && (
-          <a href={r.url} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-diagnostico">
-            <ExternalLink size={14} /> <span className="hidden sm:inline">Abrir no app</span>
-          </a>
-        )}
-        <button onClick={aoFechar} aria-label="Fechar" className="shrink-0 text-diagnostico">
-          <X size={22} />
+        <EditorEtiquetas valor={r.etiquetas} opcoes={opcoesEtiquetas} aoMudar={(etiquetas) => salvarRef.mutate({ id: r.id, etiquetas })} />
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-cinza-claro">
+        <button
+          onClick={() => salvarG.mutate({ id: g.id, capa_ref_id: ehCapa ? null : r.id })}
+          disabled={!imagem}
+          className="flex items-center gap-1 hover:text-diagnostico disabled:opacity-40"
+        >
+          <Star size={13} fill={ehCapa ? 'currentColor' : 'none'} /> {ehCapa ? 'É a capa (tirar)' : 'Usar como capa'}
         </button>
+        {r.url && (
+          <button onClick={() => seletor.current?.click()} disabled={trocar.isPending} className="flex items-center gap-1 hover:text-diagnostico">
+            <ImagePlus size={13} /> {trocar.isPending ? 'Enviando…' : imagem ? 'Trocar imagem' : 'Pôr imagem (print)'}
+          </button>
+        )}
+        <button
+          onClick={async () => {
+            if (!confirm('Tirar essa referência da galeria?')) return
+            await excluir.mutateAsync(r)
+            if (refs.length <= 1) aoFechar()
+            else if (indice >= refs.length - 1) aoMudarIndice(indice - 1)
+          }}
+          className="flex items-center gap-1 text-[#d8a59a] hover:opacity-80"
+        >
+          <Trash2 size={13} /> Excluir
+        </button>
+        <input
+          ref={seletor}
+          type="file"
+          accept="image/*"
+          hidden
+          aria-label="Escolher imagem"
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (!f) return
+            setErro('')
+            try {
+              await trocar.mutateAsync({ referenciaId: r.id, arquivo: f, largura: 1400 })
+            } catch (err) {
+              setErro(err instanceof Error ? err.message : String(err))
+            }
+          }}
+        />
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        <div className="relative flex min-h-[45dvh] flex-1 items-center justify-center p-3 lg:min-h-0">
-          {r.embed_url ? (
-            <iframe
-              key={r.id}
-              src={r.embed_url}
-              title="Player da referência"
-              allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write"
-              allowFullScreen
-              className={playerVertical(r) ? 'aspect-[9/16] h-[70dvh] max-w-full rounded-lg border-0 bg-funeral lg:h-full' : 'aspect-video w-full max-w-5xl rounded-lg border-0 bg-funeral'}
-            />
-          ) : imagem ? (
-            <img src={imagem} alt={r.titulo ?? ''} referrerPolicy="no-referrer" className="max-h-[70dvh] max-w-full rounded-lg object-contain lg:max-h-full" />
-          ) : (
-            <a href={r.url ?? undefined} target="_blank" rel="noreferrer" className="card flex flex-col items-center gap-3 p-8 text-center text-cinza-claro hover:text-diagnostico">
-              <IconePlataforma p={r.plataforma} size={28} />
-              <span className="text-sm">Sem prévia. Toca pra abrir o link.</span>
-            </a>
-          )}
-          {indice > 0 && (
-            <button onClick={() => aoMudarIndice(indice - 1)} aria-label="Anterior" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-diagnostico hover:bg-black/80">
-              <ChevronLeft size={22} />
-            </button>
-          )}
-          {indice < refs.length - 1 && (
-            <button onClick={() => aoMudarIndice(indice + 1)} aria-label="Próxima" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/60 p-2 text-diagnostico hover:bg-black/80">
-              <ChevronRight size={22} />
-            </button>
-          )}
-        </div>
-
-        <aside className="flex shrink-0 flex-col gap-5 border-t border-white/10 bg-funeral-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:w-80 lg:overflow-y-auto lg:border-l lg:border-t-0">
-          <label className="flex flex-col gap-1.5">
-            <span className="rotulo">Nota</span>
-            <textarea
-              key={r.id}
-              rows={3}
-              defaultValue={r.nota ?? ''}
-              placeholder="O que chamou atenção aqui?"
-              onBlur={(e) => e.target.value !== (r.nota ?? '') && salvarRef.mutate({ id: r.id, nota: e.target.value || null })}
-              className="campo"
-            />
-          </label>
-          <div role="group" aria-label="Etiquetas" className="flex flex-col gap-1.5">
-            <span className="rotulo" aria-hidden>
-              Etiquetas
-            </span>
-            <EditorEtiquetas valor={r.etiquetas} opcoes={opcoesEtiquetas} aoMudar={(etiquetas) => salvarRef.mutate({ id: r.id, etiquetas })} />
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-cinza-claro">
-            <button
-              onClick={() => salvarG.mutate({ id: g.id, capa_ref_id: ehCapa ? null : r.id })}
-              disabled={!imagem}
-              className="flex items-center gap-1 hover:text-diagnostico disabled:opacity-40"
-            >
-              <Star size={13} fill={ehCapa ? 'currentColor' : 'none'} /> {ehCapa ? 'É a capa (tirar)' : 'Usar como capa'}
-            </button>
-            {r.url && (
-              <button onClick={() => seletor.current?.click()} disabled={trocar.isPending} className="flex items-center gap-1 hover:text-diagnostico">
-                <ImagePlus size={13} /> {trocar.isPending ? 'Enviando…' : imagem ? 'Trocar imagem' : 'Pôr imagem (print)'}
-              </button>
-            )}
-            <button
-              onClick={async () => {
-                if (!confirm('Tirar essa referência da galeria?')) return
-                await excluir.mutateAsync(r)
-                if (refs.length <= 1) aoFechar()
-                else if (indice >= refs.length - 1) aoMudarIndice(indice - 1)
-              }}
-              className="flex items-center gap-1 text-[#d8a59a] hover:opacity-80"
-            >
-              <Trash2 size={13} /> Excluir
-            </button>
-            <input
-              ref={seletor}
-              type="file"
-              accept="image/*"
-              hidden
-              aria-label="Escolher imagem"
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (!f) return
-                setErro('')
-                try {
-                  await trocar.mutateAsync({ referenciaId: r.id, arquivo: f, largura: 1400 })
-                } catch (err) {
-                  setErro(err instanceof Error ? err.message : String(err))
-                }
-              }}
-            />
-          </div>
-          {r.miniatura_status === 'falhou' && !imagem && <p className="text-xs text-cinza-escuro">Não deu pra pegar a imagem sozinho. Manda um print.</p>}
-          {erro && <p className="text-xs text-[#d8a59a]">Não deu pra trocar a imagem: {erro}</p>}
-        </aside>
-      </div>
-    </div>
+      {r.miniatura_status === 'falhou' && !imagem && <p className="text-xs text-cinza-escuro">Não deu pra pegar a imagem sozinho. Manda um print.</p>}
+      {erro && <p className="text-xs text-[#d8a59a]">Não deu pra trocar a imagem: {erro}</p>}
+    </Visor>
   )
 }
