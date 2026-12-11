@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useAuth } from './auth'
 import { supabase } from './supabase'
-import type { Analise, Anexo, CampoSecao, FormatoTecnico, PresetExportacao, SecaoEstrategia, VersaoSecao, Conteudo, Demanda, DemandaNota, Encontro, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
+import type { Analise, Anexo, CampoSecao, FormatoTecnico, PresetExportacao, SecaoEstrategia, VersaoSecao, Conteudo, Demanda, DemandaNota, Encontro, Galeria, Membro, MetaConteudo, Publicacao, Referencia, Story, TipoAnexo } from './tipos'
 import { reduzirImagem } from './imagens'
 import { format, subDays } from 'date-fns'
 
@@ -14,21 +14,22 @@ async function ok<T>(p: PromiseLike<{ data: T | null; error: { message: string }
 
 /* ---------------- Realtime: invalida o cache quando alguém da banda muda algo ---------------- */
 /** Tabela → o que invalidar quando ela muda. Toda tabela aqui precisa estar na publicação supabase_realtime. */
-const TABELAS_REALTIME: Record<string, string[]> = {
-  encontros: ['encontros'],
-  demandas: ['demandas'],
-  demanda_notas: ['notas'],
-  conteudos: ['conteudos'],
-  referencias: ['conteudos'],
-  publicacoes: ['conteudos'],
-  metas_conteudo: ['metas'],
-  metas_gerais: ['meta-presenca'],
-  stories: ['stories'],
-  anexos: ['anexos'],
-  analises: ['analises'],
-  estrategia_secoes: ['estrategia'],
-  formatos_tecnicos: ['formatos'],
-  exportacao_presets: ['presets'],
+const TABELAS_REALTIME: Record<string, string[][]> = {
+  encontros: [['encontros']],
+  demandas: [['demandas']],
+  demanda_notas: [['notas']],
+  conteudos: [['conteudos']],
+  referencias: [['conteudos'], ['galerias']],
+  publicacoes: [['conteudos']],
+  metas_conteudo: [['metas']],
+  metas_gerais: [['meta-presenca']],
+  stories: [['stories']],
+  anexos: [['anexos']],
+  analises: [['analises']],
+  estrategia_secoes: [['estrategia']],
+  formatos_tecnicos: [['formatos']],
+  exportacao_presets: [['presets']],
+  galerias: [['galerias']],
 }
 
 export function useRealtime() {
@@ -36,10 +37,10 @@ export function useRealtime() {
   useEffect(() => {
     // Um canal por tabela: se uma tabela não estiver na publicação, o Supabase recusa só aquele
     // canal (antes, um canal único caía inteiro e nenhuma atualização chegava).
-    const canais = Object.entries(TABELAS_REALTIME).map(([tabela, chave]) =>
+    const canais = Object.entries(TABELAS_REALTIME).map(([tabela, chaves]) =>
       supabase
         .channel(`mudancas-${tabela}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => qc.invalidateQueries({ queryKey: chave }))
+        .on('postgres_changes', { event: '*', schema: 'public', table: tabela }, () => chaves.forEach((chave) => qc.invalidateQueries({ queryKey: chave })))
         .subscribe((status, erro) => {
           if (status === 'CHANNEL_ERROR') console.warn(`realtime: ${tabela} não assinou`, erro?.message)
         }),
@@ -326,16 +327,23 @@ export function useEnviarVideoAnalise() {
 export function useTrocarCapa() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async ({ referenciaId, arquivo }: { referenciaId: string; arquivo: File }) => {
-      const { blob, extensao } = await reduzirImagem(arquivo, 480, 0.85)
+    // galeria mostra a imagem grande: pede mais resolução que a miniatura dos cards
+    mutationFn: async ({ referenciaId, arquivo, largura = 480 }: { referenciaId: string; arquivo: File; largura?: number }) => {
+      const { blob, extensao } = await reduzirImagem(arquivo, largura, 0.85)
       const caminho = `capas/${referenciaId}/${crypto.randomUUID()}.${extensao}`
       const { error } = await supabase.storage.from('miniaturas').upload(caminho, blob, { contentType: blob.type || 'image/jpeg' })
       if (error) throw new Error(error.message)
       const url = supabase.storage.from('miniaturas').getPublicUrl(caminho).data.publicUrl
       return ok(supabase.from('referencias').update({ thumbnail_url: url, miniatura_status: 'ok' }).eq('id', referenciaId).select().single())
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+    onSuccess: () => invalidarReferencias(qc),
   })
+}
+
+/** Referência mudou: atualiza quem mostra referências (conteúdos e galerias). */
+const invalidarReferencias = (qc: ReturnType<typeof useQueryClient>) => {
+  qc.invalidateQueries({ queryKey: ['conteudos'] })
+  qc.invalidateQueries({ queryKey: ['galerias'] })
 }
 
 export function useSalvarReferencia() {
@@ -348,15 +356,117 @@ export function useSalvarReferencia() {
         : supabase.from('referencias').insert(dados).select().single()
       return ok<Referencia>(q)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+    // otimista nas galerias: etiqueta e nota respondem na hora
+    onMutate: async (r) => {
+      if (!r.id) return
+      await qc.cancelQueries({ queryKey: ['galerias'] })
+      const antes = qc.getQueryData<Galeria[]>(['galerias'])
+      qc.setQueryData<Galeria[]>(['galerias'], (lista) =>
+        lista?.map((g) => (g.referencias.some((x) => x.id === r.id) ? { ...g, referencias: g.referencias.map((x) => (x.id === r.id ? { ...x, ...r } : x)) } : g)),
+      )
+      return { antes }
+    },
+    onError: (_e, _r, ctx) => ctx?.antes && qc.setQueryData(['galerias'], ctx.antes),
+    onSettled: () => invalidarReferencias(qc),
   })
 }
 
+/** Exclui a referência (e a imagem enviada, se for uma: o Storage não apaga sozinho). */
 export function useExcluirReferencia() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => ok(supabase.from('referencias').delete().eq('id', id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['conteudos'] }),
+    mutationFn: async (r: string | Pick<Referencia, 'id' | 'arquivo_path'>) => {
+      const ref = typeof r === 'string' ? { id: r, arquivo_path: null } : r
+      if (ref.arquivo_path) {
+        const { error } = await supabase.storage.from(BUCKET).remove([ref.arquivo_path])
+        if (error) throw new Error(error.message)
+      }
+      return ok(supabase.from('referencias').delete().eq('id', ref.id))
+    },
+    onSuccess: () => invalidarReferencias(qc),
+  })
+}
+
+/* ---------------- Galerias de referência ---------------- */
+// duas ligações entre as tabelas (referencias.galeria_id e galerias.capa_ref_id): diz qual usar
+const COM_REFERENCIAS = '*, referencias:referencias!referencias_galeria_id_fkey(*)'
+
+export function useGalerias() {
+  return useQuery({
+    queryKey: ['galerias'],
+    queryFn: () =>
+      ok<Galeria[]>(
+        supabase.from('galerias').select(COM_REFERENCIAS).order('created_at', { ascending: false }).order('created_at', { referencedTable: 'referencias', ascending: false }),
+      ),
+  })
+}
+
+export function useSalvarGaleria() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (g: Partial<Galeria>) => {
+      const { id, referencias: _r, ...dados } = g
+      const q = id
+        ? supabase.from('galerias').update(dados).eq('id', id).select(COM_REFERENCIAS).single()
+        : supabase.from('galerias').insert(dados).select(COM_REFERENCIAS).single()
+      return ok<Galeria>(q)
+    },
+    onMutate: async (g) => {
+      if (!g.id) return
+      await qc.cancelQueries({ queryKey: ['galerias'] })
+      const antes = qc.getQueryData<Galeria[]>(['galerias'])
+      qc.setQueryData<Galeria[]>(['galerias'], (lista) => lista?.map((x) => (x.id === g.id ? { ...x, ...g } : x)))
+      return { antes }
+    },
+    onError: (_e, _g, ctx) => ctx?.antes && qc.setQueryData(['galerias'], ctx.antes),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['galerias'] }),
+  })
+}
+
+export function useExcluirGaleria() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      // as imagens enviadas ficam no Storage e não somem sozinhas com a galeria
+      const pasta = `galerias/${id}`
+      const { data } = await supabase.storage.from(BUCKET).list(pasta, { limit: 1000 })
+      if (data?.length) await supabase.storage.from(BUCKET).remove(data.map((f) => `${pasta}/${f.name}`))
+      return ok(supabase.from('galerias').delete().eq('id', id))
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['galerias'] }),
+  })
+}
+
+/** Reduz e envia imagens pra galeria (bucket privado) e cria uma referência pra cada. */
+export function useEnviarImagensGaleria(galeriaId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ arquivos, etiquetas = [] }: { arquivos: File[]; etiquetas?: string[] }) => {
+      const criadas: Referencia[] = []
+      for (const arquivo of arquivos) {
+        const { blob, extensao } = await reduzirImagem(arquivo)
+        const caminho = `galerias/${galeriaId}/${crypto.randomUUID()}.${extensao}`
+        const { error } = await supabase.storage.from(BUCKET).upload(caminho, blob, { contentType: blob.type || 'image/jpeg' })
+        if (error) throw new Error(error.message)
+        const titulo = arquivo.name && !/^image\.\w+$/.test(arquivo.name) ? arquivo.name.replace(/\.\w+$/, '') : null
+        try {
+          criadas.push(
+            await ok<Referencia>(
+              supabase
+                .from('referencias')
+                .insert({ galeria_id: galeriaId, arquivo_path: caminho, plataforma: 'outro', titulo, tamanho_bytes: blob.size, etiquetas })
+                .select()
+                .single(),
+            ),
+          )
+        } catch (e) {
+          await supabase.storage.from(BUCKET).remove([caminho]) // não deixa arquivo órfão
+          throw e
+        }
+      }
+      return criadas
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['galerias'] }),
   })
 }
 
@@ -481,8 +591,12 @@ export function useEspacoUsado() {
   return useQuery({
     queryKey: ['anexos', 'espaco'],
     queryFn: async () => {
-      const lista = await ok<{ tamanho_bytes: number | null }[]>(supabase.from('anexos').select('tamanho_bytes').not('arquivo_path', 'is', null))
-      return lista.reduce((t, a) => t + (a.tamanho_bytes ?? 0), 0)
+      // material dos conteúdos + imagens das galerias
+      const [anexos, refs] = await Promise.all([
+        ok<{ tamanho_bytes: number | null }[]>(supabase.from('anexos').select('tamanho_bytes').not('arquivo_path', 'is', null)),
+        ok<{ tamanho_bytes: number | null }[]>(supabase.from('referencias').select('tamanho_bytes').not('arquivo_path', 'is', null)),
+      ])
+      return [...anexos, ...refs].reduce((t, a) => t + (a.tamanho_bytes ?? 0), 0)
     },
   })
 }

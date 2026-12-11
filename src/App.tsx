@@ -9,6 +9,8 @@ import { CapturaPage } from './features/conteudo/CapturaRapida'
 import { ConteudoPage } from './features/conteudo/ConteudoPage'
 import { ConteudoDetalhePage } from './features/conteudo/ConteudoDetalhePage'
 import { EstrategiaPage } from './features/estrategia/EstrategiaPage'
+import { GaleriaPage } from './features/galerias/GaleriaPage'
+import { GaleriasPage } from './features/galerias/GaleriasPage'
 import { DemandaDetalhePage } from './features/demandas/DemandaDetalhePage'
 import { DemandasPage } from './features/demandas/DemandasPage'
 import { InicioPage } from './features/inicio/InicioPage'
@@ -43,6 +45,8 @@ function SoMembros() {
         <Route path="demandas/:id" element={<DemandaDetalhePage />} />
         <Route path="conteudo" element={<ConteudoPage />} />
         <Route path="conteudo/:id" element={<ConteudoDetalhePage />} />
+        <Route path="galerias" element={<GaleriasPage />} />
+        <Route path="galerias/:id" element={<GaleriaPage />} />
         <Route path="estrategia" element={<EstrategiaPage />} />
         <Route path="estrategia/:aba" element={<EstrategiaPage />} />
         <Route path="captura" element={<CapturaPage />} />

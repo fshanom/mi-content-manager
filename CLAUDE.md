@@ -36,14 +36,15 @@ src/lib/                    supabase.ts, auth.tsx (sessão, recuperação, erroA
 src/components/             Layout (sidebar/tab bar/+), Kanban genérico, TituloMisturado, ui/ (Botao,
                             Campo, GrupoCampo, Modal, Chip, Avatar, Selecao, Alternador, Vazio)
 src/features/               inicio, agenda (+EncontroPage com roteiro de gravação), demandas,
-                            conteudo (Captura rápida, Referencias, detalhe), auth (Login), config (Ajustes)
+                            conteudo (Captura rápida, Referencias, detalhe), galerias (painéis de referência),
+                            estrategia, auth (Login), config (Ajustes)
 scripts/testar-banco.mjs    testes de RLS/triggers contra o Supabase local
 scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.production.local)
 .github/workflows/deploy.yml CI/CD
 ```
 
 ## Modelo de dados e regras
-- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede), `metas_conteudo` (meta de posts por semana em cada rede), `metas_gerais` (uma linha: `dias_com_post_por_semana`, 0 a 7) `stories` (registro leve de "Postei story") `anexos` (material do conteúdo: link ou imagem enviada) e o guia do menu Estratégia (`estrategia_secoes` + `estrategia_historico`, `formatos_tecnicos`, `exportacao_presets`).
+- **Tabelas:** `membros`, `encontros`, `demandas`, `conteudos`, `referencias` (de um conteúdo ou de uma galeria), `galerias`, `config` (só `ics_token`, sem acesso pelo front; o front usa a RPC `ics_token()`) `tokens_captura` (um token por integrante, também fechada; o front usa as RPCs `meu_token_captura()` e `gerar_token_captura()`) `demanda_notas` (a ata das demandas), `publicacoes` (conteúdo × rede), `metas_conteudo` (meta de posts por semana em cada rede), `metas_gerais` (uma linha: `dias_com_post_por_semana`, 0 a 7) `stories` (registro leve de "Postei story") `anexos` (material do conteúdo: link ou imagem enviada) e o guia do menu Estratégia (`estrategia_secoes` + `estrategia_historico`, `formatos_tecnicos`, `exportacao_presets`).
 - **Acesso (RLS):** só quem está em `membros` com `user_id` ligado lê e escreve (função `eh_membro()`). Cada integrante edita só o próprio perfil.
 - **Login:** e-mail + senha (mínimo 8 caracteres).
   - O **cadastro só aceita e-mails que já estão em `membros`**: o trigger `so_membros_cadastram` em `auth.users` lança `email_nao_autorizado`.
@@ -74,6 +75,15 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - Conteúdo → **"Como exportar"** (`conteudo/ComoExportar.tsx`): pelo formato + redes marcadas, junta a especificação de cada rede, a capa/thumbnail que combina (mapeada pelo nome em `EXTRAS`) e o preset do tipo de vídeo.
   - Texto formatado: `components/Markdown.tsx` (`react-markdown` + `remark-gfm`, sem HTML) e estilos `.md` no `index.css`.
   - O que a banda escreve fica **só no banco**; a migration só traz conteúdo genérico/público.
+- **Galerias de referência** (`features/galerias/`, rotas `/galerias` e `/galerias/:id`; menu próprio entre Conteúdo e Estratégia): painel de referências por projeto (ensaio de fotos, clipe, gravação).
+  - `galerias`: `titulo`, `tipo` (`fotos`, `clipe`, `gravacao`, `outro`), `briefing`, `encontro_id`/`conteudo_id` (opcionais, aparecem como cartão "Referências" na tela do encontro e do conteúdo: `GaleriasLigadas`), `capa_ref_id`.
+  - A referência é **de um conteúdo OU de uma galeria** (`referencia_de_um_lugar`) e é **link OU imagem enviada** (`referencia_link_ou_arquivo`; imagem em `anexos/galerias/<id>/`, lida por link temporário). `etiquetas text[]` (sugestões por tipo em `TIPOS_GALERIA`, mais as livres) com filtro por chip; com filtro ligado, o que entra já sai etiquetado.
+  - **Duas ligações entre as tabelas** (`referencias.galeria_id` e `galerias.capa_ref_id`): o select precisa dizer qual (`COM_REFERENCIAS` em `dados.ts`), senão o PostgREST recusa ("more than one relationship").
+  - Referência de galeria **não** aciona o agente. Excluir a galeria apaga as imagens do Storage pelo app (`useExcluirGaleria`); excluir uma referência enviada também (`useExcluirReferencia` recebe a referência).
+  - Prévia (`api/previa.ts`): Pinterest (og:image, `pin.it` redireciona; a imagem genérica de compartilhar é ignorada), Vimeo (oEmbed + player) e **qualquer site** (og:image/título, tentando como navegador e depois como robô). É melhor esforço: Wikipedia e outros grandes recusam (429/403) e aí sobra "Pôr imagem (print)".
+  - Tela: grade em colunas (proporção real), Ctrl+V de print ou link em qualquer lugar da página, arrastar imagens, tela cheia com ← → (player ou imagem, nota, etiquetas, "Usar como capa", "Trocar imagem" em 1400px).
+  - Barra do celular com **6 menus** (`grid-cols-6`, letra 8.5px e tracking menor). Se entrar um 7º, precisa repensar.
+  - Pendente: mandar pra galeria pelo compartilhar do celular (Atalho/Android) e reordenar arrastando.
 - **Tailwind v4**: `@apply` não aceita classe própria (`.rotulo`, `.card`…) — só utilitários. Em CSS novo, repita os utilitários.
 - **Realtime**: um canal por tabela (`TABELAS_REALTIME` em `lib/dados.ts`). **Toda tabela assinada precisa estar na publicação `supabase_realtime`** — se faltar uma, o Supabase recusa a assinatura (antes, com canal único, isso derrubou o realtime do app inteiro: aconteceu com `metas_conteudo`). Ao criar tabela nova com realtime: `alter publication supabase_realtime add table …` na migration **e** a entrada em `TABELAS_REALTIME`.
 - **Material (anexos)** — referência é inspiração; anexo é o que é da banda:
@@ -168,4 +178,4 @@ npm run test:db                         # checagens de RLS/triggers (precisa do 
 ## Pendências e ideias
 - SMTP próprio para a recuperação de senha.
 - Decidir a licença da ITC Avant Garde (licenciar como webfont ou trocar por uma fonte livre).
-- `npm audit`, code-splitting além da Agenda (o bundle principal tem cerca de 660 kB).
+- `npm audit`, code-splitting além da Agenda (o bundle principal tem cerca de 970 kB; as galerias são candidatas a carregar sob demanda).

@@ -3,7 +3,7 @@ export type StatusDemanda = 'a_fazer' | 'fazendo' | 'bloqueada' | 'feita'
 export type Prioridade = 'baixa' | 'media' | 'alta'
 export type FormatoConteudo = 'video_curto' | 'video_longo' | 'carrossel' | 'foto' | 'story' | 'outro'
 export type StatusConteudo = 'ideia' | 'aprovada' | 'agendada' | 'gravada' | 'em_edicao' | 'publicada' | 'descartada'
-export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
+export type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'pinterest' | 'vimeo' | 'outro'
 export type Rede = 'instagram' | 'tiktok' | 'youtube'
 /** Em que situação dá pra gravar o conteúdo. */
 export type Situacao = 'show' | 'estudio' | 'informal' | 'individual' | 'externo' | 'sem_gravacao'
@@ -61,8 +61,14 @@ export interface DemandaNota {
 
 export interface Referencia {
   id: string
-  conteudo_id: string
-  url: string
+  /** de um conteúdo OU de uma galeria (o banco confere) */
+  conteudo_id: string | null
+  galeria_id: string | null
+  /** link OU imagem enviada (arquivo_path no bucket privado "anexos") */
+  url: string | null
+  arquivo_path: string | null
+  tamanho_bytes: number | null
+  etiquetas: string[]
   plataforma: Plataforma
   titulo: string | null
   /** capa guardada no app (bucket "miniaturas") ou, nas antigas, o link original */
@@ -72,6 +78,23 @@ export interface Referencia {
   miniatura_status: 'ok' | 'falhou' | null
   nota: string | null
   created_at: string
+}
+
+export type TipoGaleria = 'fotos' | 'clipe' | 'gravacao' | 'outro'
+
+/** Painel de referências de um projeto (ensaio de fotos, clipe…). */
+export interface Galeria {
+  id: string
+  titulo: string
+  tipo: TipoGaleria
+  briefing: string | null
+  encontro_id: string | null
+  conteudo_id: string | null
+  capa_ref_id: string | null
+  criado_por: string | null
+  created_at: string
+  updated_at: string
+  referencias: Referencia[]
 }
 
 export interface Conteudo {

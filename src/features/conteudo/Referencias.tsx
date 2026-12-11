@@ -30,6 +30,20 @@ export function IconePlataforma({ p, size = 14 }: { p: Plataforma; size?: number
         <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
       </svg>
     )
+  if (p === 'pinterest')
+    return (
+      <svg {...comum} aria-label="Pinterest">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M10.5 21l2-8.5" />
+        <path d="M9.6 13.6a3.2 3.2 0 1 1 1.4 1.1c1.7.8 4.5-.4 4.5-3.6A3.5 3.5 0 0 0 12 7.5c-2.6 0-4 1.8-4 3.6" />
+      </svg>
+    )
+  if (p === 'vimeo')
+    return (
+      <svg {...comum} aria-label="Vimeo">
+        <path d="M3 8.5l1 1.2c1-.8 1.8-1.2 2.3-.6.6.7 1.6 6.3 2.6 8.2.8 1.5 2.3 1.8 3.8.4 2.3-2.2 5.8-6.8 6.3-9.8.4-2.4-1.3-3.4-3.3-2.6-1 .4-2 1.4-2.4 2.7 1.6-.9 2.6-.2 1.9 1.4-.6 1.3-1.6 2.8-2.2 2.8-.7 0-1.2-2.8-1.8-5.3-.5-2-1.6-2.6-3.3-1.4C6.8 6.3 4.9 7.8 3 8.5z" />
+      </svg>
+    )
   return <Link2 size={size} aria-label="Link" />
 }
 
@@ -118,7 +132,7 @@ function ItemReferencia({ r, aoExcluir, aoSalvarNota }: { r: Referencia; aoExclu
     <div className="card flex gap-3 p-3">
       <button
         type="button"
-        onClick={() => (r.embed_url ? setVendo(true) : window.open(r.url, '_blank'))}
+        onClick={() => (r.embed_url ? setVendo(true) : r.url && window.open(r.url, '_blank'))}
         aria-label={r.embed_url ? 'Ver aqui' : 'Abrir'}
         className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg bg-funeral-3 text-cinza-claro"
       >
@@ -136,9 +150,9 @@ function ItemReferencia({ r, aoExcluir, aoSalvarNota }: { r: Referencia; aoExclu
         )}
       </button>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm hover:underline">
+        <a href={r.url ?? undefined} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm hover:underline">
           <IconePlataforma p={r.plataforma} />
-          <span className="truncate">{r.titulo || r.url.replace(/^https?:\/\/(www\.)?/, '')}</span>
+          <span className="truncate">{r.titulo || r.url?.replace(/^https?:\/\/(www\.)?/, '')}</span>
           <ExternalLink size={12} className="shrink-0 text-cinza-escuro" />
         </a>
         <input
@@ -191,6 +205,10 @@ function ItemReferencia({ r, aoExcluir, aoSalvarNota }: { r: Referencia; aoExclu
   )
 }
 
+/** Vídeo deitado (YouTube que não é Shorts, Vimeo) ou em pé (Reels, TikTok). */
+export const playerVertical = (r: Pick<Referencia, 'plataforma' | 'url'>) =>
+  r.plataforma === 'vimeo' ? false : r.plataforma !== 'youtube' || /\/shorts\//.test(r.url ?? '')
+
 /** Player oficial (YouTube sem cookies, TikTok, Instagram) numa janela dentro do app. */
 function JanelaPlayer({ r, aoFechar }: { r: Referencia; aoFechar: () => void }) {
   useEffect(() => {
@@ -198,13 +216,13 @@ function JanelaPlayer({ r, aoFechar }: { r: Referencia; aoFechar: () => void }) 
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [aoFechar])
-  const vertical = r.plataforma !== 'youtube' || /\/shorts\//.test(r.url)
+  const vertical = playerVertical(r)
   return (
     <div role="dialog" aria-label="Ver referência" className="fixed inset-0 z-50 flex flex-col bg-black/90" onClick={aoFechar}>
       <div className="flex items-center gap-3 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-sm text-cinza-claro" onClick={(e) => e.stopPropagation()}>
         <IconePlataforma p={r.plataforma} />
         <span className="min-w-0 flex-1 truncate">{r.titulo || r.url}</span>
-        <a href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-diagnostico">
+        <a href={r.url ?? undefined} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-diagnostico">
           <ExternalLink size={14} /> Abrir no app
         </a>
         <button onClick={aoFechar} aria-label="Fechar" className="text-diagnostico">

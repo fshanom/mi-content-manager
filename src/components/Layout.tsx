@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CalendarDays, Clapperboard, Compass, Home, ListChecks, Plus, Settings } from 'lucide-react'
+import { CalendarDays, Clapperboard, Compass, Home, Images, ListChecks, Plus, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useRealtime } from '../lib/dados'
@@ -10,6 +10,7 @@ const NAV = [
   { para: '/agenda', rotulo: 'Agenda', Icone: CalendarDays },
   { para: '/demandas', rotulo: 'Demandas', Icone: ListChecks },
   { para: '/conteudo', rotulo: 'Conteúdo', Icone: Clapperboard },
+  { para: '/galerias', rotulo: 'Galerias', Icone: Images },
   { para: '/estrategia', rotulo: 'Estratégia', Icone: Compass },
 ]
 
@@ -69,15 +70,15 @@ export function Layout() {
       </button>
 
       {/* Tab bar (celular) */}
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-white/5 bg-funeral/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
-        {/* Ajustes saiu da barra (virou a engrenagem no cabeçalho) pra caber Estratégia */}
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-white/5 bg-funeral/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+        {/* Ajustes saiu da barra (virou a engrenagem no cabeçalho); 6 menus: letra e espaçamento menores pra caber em 390px */}
         {NAV.map(({ para, rotulo, Icone }) => (
           <NavLink
             key={para}
             to={para}
             end={para === '/'}
             className={({ isActive }) =>
-              clsx('flex flex-col items-center gap-1 py-2.5 text-[9px] font-semibold uppercase tracking-[0.1em]', isActive ? 'text-diagnostico' : 'text-cinza-escuro')
+              clsx('flex min-w-0 flex-col items-center gap-1 py-2.5 text-[8.5px] font-semibold uppercase tracking-[0.04em]', isActive ? 'text-diagnostico' : 'text-cinza-escuro')
             }
           >
             <Icone size={20} />

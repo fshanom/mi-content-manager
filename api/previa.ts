@@ -24,7 +24,7 @@ const UA_NAVEGADOR = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKi
 const LOTE = 4
 const TEMPO = 7000
 
-type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'outro'
+type Plataforma = 'instagram' | 'tiktok' | 'youtube' | 'pinterest' | 'vimeo' | 'outro'
 interface Previa {
   url: string
   plataforma: Plataforma
@@ -43,8 +43,25 @@ function plataformaDe(url: string): Plataforma {
     if (host.endsWith('instagram.com')) return 'instagram'
     if (host.endsWith('tiktok.com')) return 'tiktok'
     if (host.endsWith('youtube.com') || host === 'youtu.be') return 'youtube'
+    if (host === 'pin.it' || /(^|\.)pinterest\.[a-z.]+$/.test(host)) return 'pinterest'
+    if (host.endsWith('vimeo.com')) return 'vimeo'
   } catch { /* url inválida */ }
   return 'outro'
+}
+
+/** Link relativo da og:image vira absoluto. */
+const absoluto = (img: string | null, base: string) => {
+  if (!img) return null
+  try {
+    return new URL(img, base).toString()
+  } catch {
+    return null
+  }
+}
+
+const tituloDaPagina = (html: string) => {
+  const t = html.match(/<title[^>]*>([^<]{1,300})<\/title>/i)?.[1]
+  return t ? decodificarHtml(t).trim() || null : null
 }
 
 const decodificarHtml = (s: string) =>
@@ -188,12 +205,93 @@ async function previaYouTube(original: string): Promise<Previa> {
   }
 }
 
+/** Pinterest: o pin.it redireciona pro pin; a imagem vem da og:image (já em boa resolução). */
+async function previaPinterest(original: string): Promise<Previa> {
+  const url = tirarRastreio(await linkFinal(original)).replace(/\/sent\/?\?.*$/, '/')
+  let p = await pagina(url, UA_NAVEGADOR)
+  let imagem = p ? meta(p.html, 'og:image') : null
+  if (!imagem) {
+    p = await pagina(url)
+    imagem = p ? meta(p.html, 'og:image') : null
+  }
+  const titulo = p ? meta(p.html, 'og:title') ?? meta(p.html, 'og:description') : null
+  return {
+    url,
+    plataforma: 'pinterest',
+    // o título padrão do Pinterest não diz nada
+    titulo: titulo && !/^pinterest$/i.test(titulo.trim()) ? titulo.trim().slice(0, 140) : null,
+    autor: null,
+    embed_url: null,
+    // pin que não existe devolve a imagem genérica de compartilhar do Pinterest: melhor sem capa
+    imagem: imagem && !/facebook_share_image|default_share/i.test(imagem) ? absoluto(imagem, url) : null,
+  }
+}
+
+async function previaVimeo(original: string): Promise<Previa> {
+  const url = tirarRastreio(await linkFinal(original))
+  try {
+    const r = await fetch(`https://vimeo.com/api/oembed.json?url=${encodeURIComponent(url)}&width=1280`, { signal: comTempo(TEMPO) })
+    if (r.ok) {
+      const j = (await r.json()) as { title?: string; author_name?: string; thumbnail_url?: string; video_id?: number }
+      return {
+        url,
+        plataforma: 'vimeo',
+        titulo: j.title ?? null,
+        autor: j.author_name ?? null,
+        embed_url: j.video_id ? `https://player.vimeo.com/video/${j.video_id}?dnt=1` : null,
+        imagem: j.thumbnail_url ?? null,
+      }
+    }
+  } catch { /* sem oEmbed */ }
+  return previaGenerica(url, 'vimeo')
+}
+
+/**
+ * Qualquer site: imagem de prévia do link (og:image) e título. Se o link já é uma imagem, usa ela.
+ * Melhor esforço: muito site grande recusa pedido automático (aí o app oferece "Pôr imagem").
+ */
+async function previaGenerica(url: string, plataforma: Plataforma = 'outro'): Promise<Previa> {
+  const comNavegador = await previaGenericaCom(url, plataforma, UA_NAVEGADOR)
+  if (comNavegador.imagem) return comNavegador
+  // segunda tentativa: como robô de prévia de link (alguns sites só entregam a prévia pra ele)
+  const comRobo = await previaGenericaCom(url, plataforma, UA_ROBO)
+  return comRobo.imagem || comRobo.titulo ? comRobo : comNavegador
+}
+
+async function previaGenericaCom(url: string, plataforma: Plataforma, ua: string): Promise<Previa> {
+  const vazio: Previa = { url, plataforma, titulo: null, autor: null, embed_url: null, imagem: null }
+  try {
+    const r = await fetch(url, { headers: { 'user-agent': ua, 'accept-language': 'pt-BR,pt;q=0.9' }, redirect: 'follow', signal: comTempo(TEMPO) })
+    if (!r.ok) return vazio
+    const tipo = (r.headers.get('content-type') ?? '').split(';')[0]
+    if (tipo.startsWith('image/')) {
+      r.body?.cancel()
+      return { ...vazio, url: r.url || url, imagem: r.url || url }
+    }
+    if (!tipo.includes('html')) {
+      r.body?.cancel()
+      return vazio
+    }
+    const html = await r.text()
+    return {
+      ...vazio,
+      url: r.url || url,
+      titulo: (meta(html, 'og:title') ?? tituloDaPagina(html))?.slice(0, 140) ?? null,
+      imagem: absoluto(meta(html, 'og:image') ?? meta(html, 'twitter:image'), r.url || url),
+    }
+  } catch {
+    return vazio
+  }
+}
+
 export async function previa(url: string): Promise<Previa> {
   const p = plataformaDe(url)
   if (p === 'tiktok') return previaTikTok(url)
   if (p === 'instagram') return previaInstagram(url)
   if (p === 'youtube') return previaYouTube(url)
-  return { url, plataforma: 'outro', titulo: null, autor: null, embed_url: null, imagem: null }
+  if (p === 'pinterest') return previaPinterest(url)
+  if (p === 'vimeo') return previaVimeo(url)
+  return previaGenerica(url)
 }
 
 /* ---------------- guardar a capa ---------------- */
@@ -219,6 +317,8 @@ const ehNossa = (url: string | null) => !!url && url.includes('/storage/v1/objec
 async function processarReferencia(supabase: SupabaseClient, id: string) {
   const { data: r } = await supabase.from('referencias').select('id, url, titulo, thumbnail_url').eq('id', id).maybeSingle()
   if (!r) return { id, ok: false, erro: 'referência não encontrada' }
+  // imagem enviada: não tem o que buscar
+  if (!r.url) return { id, ok: false, erro: 'referência sem link' }
   const pv = await previa(r.url)
   const guardada = pv.imagem ? await guardarImagem(supabase, pv.imagem, `ref/${id}`) : null
   await supabase
@@ -286,7 +386,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (corpo.lote) {
     // pendentes: sem capa guardada no app e que ainda não falharam
-    const refsQ = supabase.from('referencias').select('id, thumbnail_url, miniatura_status').in('plataforma', ['instagram', 'tiktok', 'youtube'])
+    // das ideias, só as redes conhecidas; das galerias, qualquer link (site qualquer usa a og:image)
+    const refsQ = supabase
+      .from('referencias')
+      .select('id, thumbnail_url, miniatura_status')
+      .not('url', 'is', null)
+      .or('plataforma.in.(instagram,tiktok,youtube,pinterest,vimeo),galeria_id.not.is.null')
     const pubsQ = supabase.from('publicacoes').select('id, miniatura_url, miniatura_status').eq('status', 'publicada').not('link', 'is', null)
     const [{ data: refs }, { data: pubs }] = await Promise.all([refsQ, pubsQ])
     const pendRefs = (refs ?? []).filter((r) => !ehNossa(r.thumbnail_url) && r.miniatura_status !== 'falhou')

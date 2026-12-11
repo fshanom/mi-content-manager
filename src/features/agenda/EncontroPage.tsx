@@ -17,6 +17,7 @@ import type { Demanda } from '../../lib/tipos'
 import { MiniaturasReferencias } from '../conteudo/Referencias'
 import { TagRoteiro } from '../conteudo/TagRoteiro'
 import { TagsGravacao } from '../conteudo/ComoGravar'
+import { GaleriasLigadas } from '../galerias/componentes'
 
 export function EncontroPage() {
   const { id } = useParams()
@@ -110,6 +111,9 @@ export function EncontroPage() {
       </header>
 
       {e.notas && <p className="card mb-8 whitespace-pre-wrap p-4 text-sm text-cinza-claro">{e.notas}</p>}
+
+      {/* galeria de referências ligada a esse dia (ensaio de fotos, gravação…) */}
+      <GaleriasLigadas encontroId={e.id} className="mb-8" />
 
       {/* encontro sem roteiro: convite discreto pra aproveitar e gravar */}
       {!roteiroCompleto && <RoteiroGravacao encontro={e} compacto />}

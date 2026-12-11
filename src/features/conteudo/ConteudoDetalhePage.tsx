@@ -15,6 +15,7 @@ import { ComoGravar } from './ComoGravar'
 import { ComoExportar } from './ComoExportar'
 import { PublicacoesConteudo } from './Publicacoes'
 import { EditorReferencias } from './Referencias'
+import { GaleriasLigadas } from '../galerias/componentes'
 
 export function ConteudoDetalhePage() {
   const { id } = useParams()
@@ -142,6 +143,7 @@ export function ConteudoDetalhePage() {
             <h2 className="rotulo mb-3">Referências</h2>
             <EditorReferencias conteudoId={c.id} refs={original.referencias ?? []} />
           </section>
+          <GaleriasLigadas conteudoId={c.id} titulo="Galeria de referências" />
         </div>
 
         <aside className="flex flex-col gap-4">

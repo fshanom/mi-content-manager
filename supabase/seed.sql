@@ -52,5 +52,10 @@ insert into referencias (conteudo_id, url, plataforma, nota)
 select id, 'https://www.instagram.com/reel/exemplo/', 'instagram', 'Gostei do enquadramento fechado.'
 from conteudos where titulo = 'Bateria em 15 segundos';
 
+-- Galeria de referências de exemplo, ligada ao ensaio (as referências entram pelo app)
+insert into galerias (titulo, tipo, briefing, encontro_id, criado_por)
+select 'Ensaio de fotos: capa do single', 'fotos', 'Luz dura, preto e branco, a gente parado e a cidade passando.', e.id, (select id from membros where apelido = 'Filipe')
+from encontros e where e.titulo = 'Ensaio semanal';
+
 -- os exemplos acima não são "ideias novas pra analisar": esvazia a fila que o gatilho criou
 delete from analises;

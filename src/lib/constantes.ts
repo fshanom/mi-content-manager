@@ -1,4 +1,12 @@
-import type { FormatoConteudo, Plataforma, Prioridade, Rede, Situacao, StatusConteudo, StatusPublicacao, TipoAnexo, StatusDemanda, TipoEncontro } from './tipos'
+import type { FormatoConteudo, Plataforma, Prioridade, Rede, Situacao, StatusConteudo, StatusPublicacao, TipoAnexo, StatusDemanda, TipoEncontro, TipoGaleria } from './tipos'
+
+/** Galerias de referência: tipo do projeto e etiquetas sugeridas (dá pra criar outras). */
+export const TIPOS_GALERIA: { id: TipoGaleria; rotulo: string; etiquetas: string[] }[] = [
+  { id: 'fotos', rotulo: 'Ensaio de fotos', etiquetas: ['luz', 'figurino', 'locação', 'pose', 'cor', 'enquadramento'] },
+  { id: 'clipe', rotulo: 'Clipe', etiquetas: ['plano', 'movimento', 'luz', 'edição', 'figurino', 'locação'] },
+  { id: 'gravacao', rotulo: 'Gravação', etiquetas: ['plano', 'luz', 'cenário', 'edição', 'som'] },
+  { id: 'outro', rotulo: 'Outro', etiquetas: ['clima', 'cor', 'referência visual'] },
+]
 
 export const TIPOS_ENCONTRO: Record<TipoEncontro, { rotulo: string; cor: string; texto: string }> = {
   ensaio: { rotulo: 'Ensaio', cor: '#e8e3d1', texto: '#111314' },
@@ -95,6 +103,8 @@ export function detectarPlataforma(url: string): Plataforma {
     if (host.endsWith('instagram.com')) return 'instagram'
     if (host.endsWith('tiktok.com')) return 'tiktok'
     if (host.endsWith('youtube.com') || host === 'youtu.be') return 'youtube'
+    if (host === 'pin.it' || /(^|\.)pinterest\.[a-z.]+$/.test(host)) return 'pinterest'
+    if (host.endsWith('vimeo.com')) return 'vimeo'
   } catch {
     /* url inválida */
   }
