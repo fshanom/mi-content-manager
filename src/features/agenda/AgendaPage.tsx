@@ -1,4 +1,4 @@
-import FullCalendar, { type EventInput } from '@fullcalendar/react'
+import FullCalendar, { type EventChangeInfo, type EventInput } from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/react/daygrid'
 import interactionPlugin from '@fullcalendar/react/interaction'
 import listPlugin from '@fullcalendar/react/list'
@@ -15,7 +15,8 @@ import { Cabecalho } from '../../components/Layout'
 import { TITULOS, TituloMisturado } from '../../components/TituloMisturado'
 import { Botao } from '../../components/ui'
 import { SIGLA_REDE, TIPOS_ENCONTRO } from '../../lib/constantes'
-import { useConteudos, useDemandas, useEncontros } from '../../lib/dados'
+import { useConteudos, useDemandas, useEncontros, useSalvarDemanda, useSalvarEncontro, useSalvarPublicacao } from '../../lib/dados'
+import { DURACAO_PADRAO_MS, somarMs } from '../../lib/datas'
 import { diaDaPublicacao, publicacoesAtivas } from '../../lib/publicacoes'
 import type { Encontro, TipoEncontro } from '../../lib/tipos'
 import { EncontroForm } from './EncontroForm'
@@ -27,6 +28,9 @@ export function AgendaPage() {
   const [novo, setNovo] = useState<Partial<Encontro> | null>(null)
   const [mostrarExtras, setMostrarExtras] = useState(true)
   const navegar = useNavigate()
+  const salvarEncontro = useSalvarEncontro()
+  const salvarDemanda = useSalvarDemanda()
+  const salvarPublicacao = useSalvarPublicacao()
   const celular = typeof window !== 'undefined' && window.innerWidth < 640
 
   const eventos = useMemo<EventInput[]>(() => {
@@ -37,6 +41,8 @@ export function AgendaPage() {
       title: `${e.tem_apoio ? '🎥 ' : ''}${comRoteiro.has(e.id) && e.tipo !== 'gravacao' ? '🎬 ' : ''}${e.titulo}`,
       start: e.inicio,
       end: e.fim ?? undefined,
+      startEditable: true,
+      durationEditable: true,
       color: TIPOS_ENCONTRO[e.tipo].cor,
       contrastColor: TIPOS_ENCONTRO[e.tipo].texto,
       extendedProps: { tipo: 'encontro' },
@@ -44,7 +50,17 @@ export function AgendaPage() {
     if (mostrarExtras) {
       for (const d of demandas)
         if (d.prazo && d.status !== 'feita')
-          lista.push({ id: `d-${d.id}`, title: `◦ ${d.titulo}`, start: d.prazo, allDay: true, color: 'transparent', contrastColor: '#a9a69d', display: 'list-item', extendedProps: { tipo: 'demanda' } })
+          lista.push({
+            id: `d-${d.id}`,
+            title: `◦ ${d.titulo}`,
+            start: d.prazo,
+            allDay: true,
+            startEditable: true,
+            color: 'transparent',
+            contrastColor: '#a9a69d',
+            display: 'list-item',
+            extendedProps: { tipo: 'demanda', demandaId: d.id },
+          })
       // uma entrada por rede: planejada (contorno) ou já no ar (cheia)
       for (const c of conteudos)
         for (const p of publicacoesAtivas(c)) {
@@ -56,15 +72,35 @@ export function AgendaPage() {
             title: `${noAr ? '✓' : '↗'} ${SIGLA_REDE[p.rede]} · ${c.titulo}`,
             start: dia,
             allDay: true,
+            // a que já saiu fica onde está
+            startEditable: !noAr,
             color: noAr ? '#6f6c64' : 'transparent',
             contrastColor: noAr ? '#e8e3d1' : '#a9a69d',
             borderColor: '#6f6c64',
-            extendedProps: { tipo: 'conteudo', conteudoId: c.id },
+            extendedProps: { tipo: 'conteudo', conteudoId: c.id, publicacaoId: p.id },
           })
         }
     }
     return lista
   }, [encontros, demandas, conteudos, mostrarExtras])
+
+  // arrastou (ou esticou) no calendário: grava a data nova; se der erro, volta pro lugar
+  const mudouNoCalendario = ({ event, revert }: EventChangeInfo) => {
+    const props = event.extendedProps
+    const voltar = { onError: () => revert() }
+    if (props.tipo === 'encontro') {
+      if (!event.start) return revert()
+      const inicio = event.start.toISOString()
+      // encontro sem fim ganha 2h, igual ao formulário
+      const fim = event.end ? event.end.toISOString() : somarMs(inicio, DURACAO_PADRAO_MS)
+      salvarEncontro.mutate({ id: event.id, inicio, fim }, voltar)
+    } else if (props.tipo === 'demanda') {
+      // dia inteiro: a data vem do startStr, sem passar por fuso
+      salvarDemanda.mutate({ id: props.demandaId, prazo: event.startStr.slice(0, 10) }, voltar)
+    } else if (props.tipo === 'conteudo' && props.publicacaoId) {
+      salvarPublicacao.mutate({ id: props.publicacaoId, data_planejada: event.startStr.slice(0, 10) }, voltar)
+    } else revert()
+  }
 
   return (
     <>
@@ -89,6 +125,9 @@ export function AgendaPage() {
           <input type="checkbox" checked={mostrarExtras} onChange={(e) => setMostrarExtras(e.target.checked)} className="accent-[#e8e3d1]" />
           Prazos e publicações
         </label>
+        <span className="w-full text-[10px] font-semibold uppercase tracking-[0.12em] text-cinza-escuro">
+          {celular ? 'No mês, segura e arrasta pra mudar o dia' : 'Arrasta pra mudar o dia · na semana, puxa a borda pra mudar o fim'}
+        </span>
       </div>
 
       <div className="agenda-mi card p-2 sm:p-4">
@@ -101,6 +140,10 @@ export function AgendaPage() {
           firstDay={0}
           nowIndicator
           events={eventos}
+          // encontro tem hora (não vira "dia inteiro"); prazo e publicação são só o dia
+          eventAllow={(span, evento) => !evento || span.allDay === evento.allDay}
+          eventDrop={mudouNoCalendario}
+          eventResize={mudouNoCalendario}
           dateClick={(info) => {
             const d = new Date(info.date)
             if (info.allDay) d.setHours(19, 0, 0, 0)

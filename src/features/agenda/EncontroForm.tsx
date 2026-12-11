@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { Botao, Campo, GrupoCampo, Modal } from '../../components/ui'
 import { TIPOS_ENCONTRO } from '../../lib/constantes'
 import { useExcluirEncontro, useSalvarEncontro } from '../../lib/dados'
-import { deInputDataHora, paraInputDataHora } from '../../lib/datas'
+import { ajustarFim, deInputDataHora, fimValido, paraInputDataHora } from '../../lib/datas'
 import type { Encontro, TipoEncontro } from '../../lib/tipos'
 
 const TIPOS = (Object.keys(TIPOS_ENCONTRO) as TipoEncontro[]).map((id) => ({ id, rotulo: TIPOS_ENCONTRO[id].rotulo }))
@@ -17,14 +17,26 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
   const navegar = useNavigate()
 
   useEffect(() => {
-    if (aberto) setE({ tipo: 'ensaio', titulo: '', ...encontro })
+    if (!aberto) return
+    const base: Partial<Encontro> = { tipo: 'ensaio', titulo: '', ...encontro }
+    // encontro novo já abre com o fim preenchido (início + 2h)
+    if (!base.id && base.inicio && !base.fim) base.fim = ajustarFim(null, base.inicio, null)
+    setE(base)
   }, [aberto, encontro])
 
   const set = <K extends keyof Encontro>(k: K, v: Encontro[K] | null) => setE((x) => ({ ...x, [k]: v }))
 
+  // mudou o início: o fim vai junto, mantendo a duração (ou 2h se não tinha fim)
+  const mudarInicio = (v: string) => {
+    const inicio = deInputDataHora(v)
+    setE((x) => (inicio ? { ...x, inicio, fim: ajustarFim(x.inicio, inicio, x.fim) } : { ...x, inicio: undefined }))
+  }
+
+  const fimOk = fimValido(e.inicio, e.fim)
+
   const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault()
-    if (!e.titulo?.trim() || !e.inicio) return
+    if (!e.titulo?.trim() || !e.inicio || !fimOk) return
     const salvo = await salvar.mutateAsync({
       id: e.id,
       titulo: e.titulo.trim(),
@@ -64,7 +76,7 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
           <Botao variante="fantasma" onClick={aoFechar}>
             Cancelar
           </Botao>
-          <Botao form="form-encontro" type="submit" disabled={salvar.isPending}>
+          <Botao form="form-encontro" type="submit" disabled={salvar.isPending || !fimOk}>
             Salvar
           </Botao>
         </>
@@ -94,11 +106,19 @@ export function EncontroForm({ encontro, aberto, aoFechar }: { encontro: Partial
           </div>
         </GrupoCampo>
         <Campo rotulo="Começa">
-          <input type="datetime-local" required className="campo" value={paraInputDataHora(e.inicio)} onChange={(x) => set('inicio', deInputDataHora(x.target.value))} />
+          <input type="datetime-local" required className="campo" value={paraInputDataHora(e.inicio)} onChange={(x) => mudarInicio(x.target.value)} />
         </Campo>
         <Campo rotulo="Termina">
-          <input type="datetime-local" className="campo" value={paraInputDataHora(e.fim)} onChange={(x) => set('fim', deInputDataHora(x.target.value))} />
+          <input
+            type="datetime-local"
+            className={clsx('campo', !fimOk && 'border-[#d8a59a]')}
+            min={paraInputDataHora(e.inicio) || undefined}
+            aria-invalid={!fimOk}
+            value={paraInputDataHora(e.fim)}
+            onChange={(x) => set('fim', deInputDataHora(x.target.value))}
+          />
         </Campo>
+        {!fimOk && <p className="col-span-2 -mt-2 text-xs text-[#d8a59a]">Termina depois de começar. Ajusta o horário aí.</p>}
         <Campo rotulo="Onde" className="col-span-2">
           <input className="campo" value={e.local ?? ''} onChange={(x) => set('local', x.target.value)} />
         </Campo>

@@ -117,6 +117,10 @@ scripts/link-acesso.mjs     admin: gera link de login sem e-mail (usa .env.produ
   - `?encontro=<id>` na página da demanda = veio do encontro (o "voltar" leva pra lá e a nota nova já sai marcada com ele).
 - **Kanban:** a ordem é `ordem` (double), e um card solto entre dois vizinhos recebe o ponto médio entre eles.
 - **Datas:** `inicio`/`fim` são `timestamptz`. Prazos e publicações são `date`, então use `dataLocal()` para não pular de dia por causa do fuso.
+- **Agenda (`agenda/AgendaPage.tsx` + `EncontroForm.tsx`):**
+  - Formulário: mudar o início leva o fim junto, mantendo a duração (sem fim = 2h, `DURACAO_PADRAO_MS`/`ajustarFim` em `lib/datas.ts`); encontro novo já abre com fim. Fim igual ou antes do início mostra aviso e trava o Salvar (`fimValido`). Não há check no banco (só no front).
+  - Arrastar no calendário (`eventDrop`/`eventResize` → `mudouNoCalendario`): encontro muda `inicio`/`fim` mantendo a duração (sem fim ganha 2h) e, na semana, estica pela borda; prazo de demanda muda `prazo`; publicação planejada muda `data_planejada` (a que já saiu fica travada). Data de dia inteiro vem do `startStr`, nunca de `toISOString()`.
+  - `eventAllow` não deixa encontro virar "dia inteiro" nem prazo/publicação ganhar hora. `useSalvarEncontro` é otimista (senão o evento pisca de volta).
 
 ## Identidade visual (manual do Nathan)
 - **Fonte da verdade:** `~/memorias-idoneas-identidade/GUIA-DE-IDENTIDADE.md` (skill `memorias-idoneas-designer`).

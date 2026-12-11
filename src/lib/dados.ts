@@ -84,7 +84,16 @@ export function useSalvarEncontro() {
         : supabase.from('encontros').insert(dados).select().single()
       return ok<Encontro>(q)
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['encontros'] }),
+    // otimista: arrastar no calendário não volta pro lugar antigo enquanto o banco responde
+    onMutate: async (e) => {
+      if (!e.id) return
+      await qc.cancelQueries({ queryKey: ['encontros'] })
+      const antes = qc.getQueryData<Encontro[]>(['encontros'])
+      qc.setQueryData<Encontro[]>(['encontros'], (lista) => lista?.map((x) => (x.id === e.id ? { ...x, ...e } : x)))
+      return { antes }
+    },
+    onError: (_e, _v, ctx) => ctx?.antes && qc.setQueryData(['encontros'], ctx.antes),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['encontros'] }),
   })
 }
 
